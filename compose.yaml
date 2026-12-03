@@ -1,0 +1,15 @@
+services:
+  api:
+    build:
+      context: ./api
+    environment:
+      PORT: '8000'
+    ports:
+      - '8000:8000'
+  front:
+    build:
+      context: .
+    ports:
+      - '3000:3000'
+    depends_on:
+      - 'api'
