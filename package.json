@@ -15,7 +15,8 @@
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache",
     "format": "prettier --write --experimental-cli src/",
-    "test:e2e:maps": "playwright test --config playwright.maps.config.ts"
+    "test:e2e:maps": "playwright test --config playwright.maps.config.ts",
+    "start": "node --env-file-if-exists=.env.local server/index.ts"
   },
   "dependencies": {
     "@phosphor-icons/vue": "^2.2.1",

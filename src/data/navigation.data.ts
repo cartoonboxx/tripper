@@ -1,4 +1,4 @@
-import { PhCode, PhGearSix } from '@phosphor-icons/vue'
+import { PhGearSix } from '@phosphor-icons/vue'
 import {
   PhHouse,
   PhSuitcaseRolling,

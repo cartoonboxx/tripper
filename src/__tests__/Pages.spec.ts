@@ -5,6 +5,7 @@ import { nextTick } from 'vue'
 import Checklists from '@/pages/Checklists/ChecklistsPage.vue'
 import Expenses from '@/pages/Expenses/ExpensesPage.vue'
 import Places from '@/pages/Places/PlacesPage.vue'
+import { initialChecklists } from '@/data/trips.data'
 import { useTravelStore } from '@/stores/travel'
 
 const tripPage = {
@@ -77,6 +78,7 @@ describe('page actions', () => {
     general.vm.create()
     expect(general.vm.active?.tripId).toBe('')
     expect(general.vm.lists.map((list) => list.title)).toEqual([
+      ...initialChecklists.filter((list) => !list.tripId).map((list) => list.title),
       'Общий список',
       'Ещё один личный список',
     ])

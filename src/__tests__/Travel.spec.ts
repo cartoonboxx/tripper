@@ -420,3 +420,19 @@ describe('custom categories', () => {
     expect(store.categories.places).toContain('Парк')
   })
 })
+
+describe('initial checklists', () => {
+  it('uses initial data only when no saved library exists', () => {
+    const store = useTravelStore()
+    expect(store.checklists.filter((list) => !list.tripId)).toHaveLength(10)
+    store.checklists.find((list) => list.id === 'stock-beach')!.items[0]!.checked = true
+    store.checklists = store.checklists.filter((list) => list.id !== 'stock-hiking')
+    const saved = JSON.parse(JSON.stringify(store.checklists))
+    localStorage.setItem('tripper:checklists', JSON.stringify(saved))
+    setActivePinia(createPinia())
+    expect(useTravelStore().checklists).toEqual(saved)
+    localStorage.setItem('tripper:checklists', '[]')
+    setActivePinia(createPinia())
+    expect(useTravelStore().checklists).toEqual([])
+  })
+})

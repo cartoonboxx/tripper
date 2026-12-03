@@ -70,6 +70,34 @@
       </div>
     </section>
     <section
+      id="tooltip"
+      :class="style.kitSection">
+      <SectionHeader
+        header="Tooltip"
+        paragraph="Подсказки при наведении и фокусе."
+        level="h2" />
+      <div :class="style.kitRow">
+        <Tooltip text="Подсказка снизу">
+          <Button variant="secondary">Tooltip bottom</Button>
+        </Tooltip>
+        <Tooltip
+          text="Подсказка сверху"
+          position="top">
+          <Button variant="secondary">Tooltip top</Button>
+        </Tooltip>
+        <Tooltip
+          text="Подсказка слева"
+          position="left">
+          <Button variant="secondary">Tooltip left</Button>
+        </Tooltip>
+        <Tooltip
+          text="Подсказка справа"
+          position="right">
+          <Button variant="secondary">Tooltip right</Button>
+        </Tooltip>
+      </div>
+    </section>
+    <section
       id="buttons"
       :class="style.kitSection">
       <h2>Button</h2>
@@ -569,6 +597,7 @@ import {
   Select,
   Switch,
   Tab,
+  Tooltip,
 } from '@/components/ui'
 import TripCard from '@/components/trip/TripCard/TripCard.vue'
 import TripForm from '@/components/trip/TripForm/TripForm.vue'
@@ -607,6 +636,7 @@ export default defineComponent({
     Select,
     Switch,
     Tab,
+    Tooltip,
     TripCard,
     TripForm,
     EventForm,

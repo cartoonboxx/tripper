@@ -20,14 +20,6 @@
           {{ day.eventCount || '—' }}
         </span>
       </Tab>
-      <div :class="style.daysNote">
-        <PhSun :size="17" />
-        <span>
-          Оставьте место
-          <br />
-          для спонтанности
-        </span>
-      </div>
     </aside>
     <section :class="style.scheduleMain">
       <TodayWeather v-if="isToday" />
@@ -45,11 +37,20 @@
           </Button>
         </template>
       </SectionHeader>
-      <p
-        v-if="canEdit && events.length > 1"
-        :class="style.reorderHint">
-        Зажмите карточку мышью и перетащите её на нужное место.
-      </p>
+      <TripAnalysis
+        v-if="trip"
+        :key="trip.id"
+        :trip="trip"
+        :days="days"
+        :selected-day="selectedDay"
+        :today="isToday" />
+      <div :class="style.underHeader">
+        <p
+          v-if="canEdit && events.length > 1"
+          :class="style.reorderHint">
+          Зажмите карточку мышью и перетащите её на нужное место.
+        </p>
+      </div>
       <div
         v-if="events.length"
         :class="style.eventList">
@@ -261,10 +262,12 @@ import TodayWeather from '@/components/trip/TodayWeather/TodayWeather.vue'
 import ChecklistsComponent from '@/pages/Checklists/ChecklistsPage.vue'
 import type { PlanEvent } from '@/types/trip.types'
 import tripContext from '@/mixins/tripContext'
+import TripAnalysis from '@/components/trip/TripAnalysis/TripAnalysis.vue'
 
 export default defineComponent({
   name: 'TripSchedule',
   components: {
+    TripAnalysis,
     SectionHeader,
     TodayWeather,
     ChecklistsComponent,
@@ -274,7 +277,6 @@ export default defineComponent({
     PhMapPin,
     PhPencilSimple,
     PhPlus,
-    PhSun,
     PhTrash,
     Button,
     Tab,

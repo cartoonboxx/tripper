@@ -1,0 +1,25 @@
+.root {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+.panel {
+  --tooltip-gap: var(--space-1);
+
+  position: fixed;
+  inset: auto;
+  width: max-content;
+  max-width: min(320px, calc(100vw - var(--space-4)));
+  max-height: calc(100dvh - var(--space-4));
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-2);
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  text-align: start;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  overflow: auto;
+}

@@ -33,6 +33,8 @@ test.beforeEach(async ({ page }) => {
     }
   })
   await page.goto('/trips/florence/today')
+  // Keep both drag endpoints in view below the weather and analysis panels.
+  await page.getByRole('article').last().scrollIntoViewIfNeeded()
 })
 
 test('inserts a held card past multiple events, shows its position and persists on release', async ({

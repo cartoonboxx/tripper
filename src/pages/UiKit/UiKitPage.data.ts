@@ -9,6 +9,7 @@ import {
   PhWallet,
 } from '@phosphor-icons/vue'
 export const catalog = [
+  { id: 'tooltip', name: 'Tooltip' },
   {
     id: 'buttons',
     name: 'Button',

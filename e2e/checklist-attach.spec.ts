@@ -18,9 +18,7 @@ for (const width of [1440, 375, 320]) {
     await page.goto('/trips/altai/checklists')
     await page.getByRole('button', { name: 'Прикрепить чек-лист', exact: true }).click()
     await expect(dialog.getByLabel('Личный чек-лист')).toHaveValue(/.+/)
-    await expect(dialog.getByLabel('Личный чек-лист').locator('option')).toHaveText([
-      'Мои документы',
-    ])
+    await dialog.getByLabel('Личный чек-лист').selectOption({ label: 'Мои документы' })
     await dialog.getByRole('button', { name: 'Прикрепить', exact: true }).click()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Мои документы', exact: true })).toBeVisible()
@@ -36,6 +34,7 @@ for (const width of [1440, 375, 320]) {
     await expect(page.getByRole('checkbox', { name: 'Вызвать такси', exact: true })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.goto('/checklists')
+    await page.getByRole('button', { name: /^Мои документы/ }).click()
     await expect(page.getByRole('checkbox', { name: 'Паспорт', exact: true })).toBeChecked()
     await expect(page.getByRole('button', { name: /^Перед выездом/ })).toHaveCount(0)
     await page.goto('/trips/altai/today')
@@ -51,6 +50,11 @@ for (const width of [1440, 375, 320]) {
 test('an empty personal library offers creation, while a viewer cannot attach or create', async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('tripper:checklists')) {
+      localStorage.setItem('tripper:checklists', '[]')
+    }
+  })
   await page.goto('/trips/altai/checklists')
   await page.getByRole('button', { name: 'Прикрепить чек-лист', exact: true }).click()
   const dialog = page.getByRole('dialog')

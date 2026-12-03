@@ -43,7 +43,7 @@
           variant="vertical"
           :active="active?.id === list.id"
           @click="selected = list.id">
-          <span>{{ list.title }}</span>
+          <span :class="style.listTitle">{{ list.title }}</span>
           <small>{{ completedCount(list.items) }} / {{ list.items.length }}</small>
         </Tab>
         <Button

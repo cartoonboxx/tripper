@@ -16,13 +16,16 @@
 }
 
 .checklistSidebar {
+  min-width: 0;
   padding-top: var(--space-1);
 
   button {
     margin-bottom: var(--space-2);
     font-size: var(--text-sm);
+    text-align: left;
 
     small {
+      flex-shrink: 0;
       font-size: var(--text-xs);
       opacity: 0.7;
     }
@@ -59,7 +62,15 @@
   }
 }
 
+.listTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .checklistPanel {
+  min-width: 0;
   max-width: 750px;
 
   .headerButtons {
@@ -106,6 +117,8 @@
 
   label:has(> input[type='checkbox']) {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-size: var(--text-sm);
 
     &:has(input:checked) {
