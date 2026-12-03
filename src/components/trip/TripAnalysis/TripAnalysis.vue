@@ -1,227 +1,124 @@
 <template>
-  <div :class="style.root">
-    <div :class="style.toolbar">
-      <div :class="style.intro">
-        <PhSparkle :size="20" />
-        <span>
-          Помощник по плану
-          <small>Маршрут, темп и расходы</small>
-        </span>
-      </div>
-      <div :class="style.actions">
-        <Button
-          v-if="!today"
-          variant="secondary"
-          size="sm"
-          :disabled="running || !rows.length"
-          @click="analyze('all')">
-          Анализ всех дней
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          :disabled="running || !selectedRow"
-          @click="analyze('day')">
-          Анализ дня
-        </Button>
-        <Button
-          size="sm"
-          :disabled="running || !rows.length"
-          @click="calculateBudget">
-          <PhCalculator :size="17" />
-          Рассчитать стоимость
-        </Button>
-      </div>
+  <Button
+    variant="secondary"
+    size="sm"
+    :disabled="!rows.length"
+    @click="openReport('day')">
+    <PhCalculator :size="17" />
+    {{
+      selectedRow?.current && selectedRow.saved
+        ? `≈ ${money(dayTotal(selectedRow.saved.result))}`
+        : 'Стоимость'
+    }}
+  </Button>
+  <Drawer
+    :open="reportOpen"
+    title="Стоимость плана"
+    @close="reportOpen = false">
+    <div :class="style.scope">
+      <Tab
+        :active="!!reportDate"
+        @click="reportDate = selectedDay">
+        Этот день
+      </Tab>
+      <Tab
+        v-if="!today"
+        :active="!reportDate"
+        @click="reportDate = ''">
+        Вся поездка
+      </Tab>
     </div>
+    <p :class="style.footnote">Примерная стоимость на человека в рублях.</p>
     <p
       v-if="running"
       :class="style.status">
-      Анализируем дни: {{ completedCount }} из {{ rows.length }} готовы. Это может занять минуту.
+      Рассчитываем стоимость. Это может занять минуту.
     </p>
     <p
       v-else-if="staleCount"
       :class="style.status">
-      План изменился. При следующем анализе обновим только изменённые дни: {{ staleCount }}.
+      План изменился. Обновите расчёт, чтобы учесть изменения.
     </p>
     <p
       v-if="analysisStore.storageError"
       :class="style.warning">
-      Не удалось сохранить отчёт на устройстве. После перезагрузки может понадобиться повторный
-      анализ.
+      Не удалось сохранить расчёт на устройстве.
     </p>
-    <p
-      v-if="selectedRow?.current && selectedRow.saved"
-      :class="style.dayBudget">
-      Бюджет на день: ≈ {{ money(dayTotal(selectedRow.saved.result)) }}
-      <span>на человека · оценка ИИ</span>
-    </p>
-    <section
-      v-if="budgetOpen"
-      :class="style.budget">
+    <article
+      v-for="row in reportRows"
+      :key="row.input.date"
+      :class="style.reportDay">
       <SectionHeader
-        header="Стоимость плана"
-        paragraph="Оценка на одного взрослого в рублях. Только события из плана; актуальные цены и курсы не проверяются."
-        level="h3">
-        <template #actions>
-          <Button
-            variant="ghost"
-            size="sm"
-            @click="budgetOpen = false">
-            Скрыть отчёт
-          </Button>
-        </template>
-      </SectionHeader>
-      <div :class="style.budgetDays">
-        <article
-          v-for="row in rows"
-          :key="row.input.date"
-          :class="style.budgetDay">
-          <div :class="style.dayHeading">
-            <strong>День {{ row.number }} · {{ shortDate(row.input.date) }}</strong>
-            <strong v-if="row.current && row.saved">
-              ≈ {{ money(dayTotal(row.saved.result)) }}
-            </strong>
-            <span
-              v-else
-              :class="style.status">
-              {{ rowStatus(row) }}
-            </span>
-          </div>
-          <p
-            v-if="row.error"
-            :class="style.warning">
-            {{ row.error }}
-          </p>
-          <p v-else-if="row.current && row.saved && row.input.events.length">
-            {{ row.saved.result.summary }}
-          </p>
-          <p v-else-if="row.saved && !row.current">
-            События изменились. Предыдущая оценка не включена в итог.
-          </p>
-        </article>
-      </div>
-      <div :class="style.total">
-        <span>
-          {{
-            completedCount === rows.length
-              ? 'Итого по плану'
-              : `Промежуточный итог · ${completedCount} из ${rows.length} дней`
-          }}
-        </span>
-        <strong>≈ {{ money(total) }}</strong>
-      </div>
+        :header="`День ${row.number} · ${shortDate(row.input.date)}`"
+        level="h3" />
       <p
-        v-if="hasErrors"
+        v-if="row.error"
         :class="style.warning">
-        Часть дней не удалось рассчитать. Нажмите «Рассчитать стоимость» ещё раз — готовые дни
-        сохранятся.
+        {{ row.error }}
       </p>
-      <p :class="style.footnote">
-        Сумма включает только рассчитанные дни. Проживание, питание и дорога учитываются, если
-        добавлены отдельными событиями.
+      <p
+        v-if="!row.current"
+        :class="style.status">
+        {{ rowStatus(row) }}
       </p>
-      <Button
-        variant="ghost"
-        size="sm"
-        @click="openReport('all')">
-        Подробности и допущения по дням
-      </Button>
-    </section>
-    <Drawer
-      :open="reportOpen"
-      :title="reportDate ? `Анализ дня · ${shortDate(reportDate)}` : 'Анализ плана'"
-      @close="reportOpen = false">
-      <p :class="style.footnote">
-        Оценка ИИ на одного взрослого. Проверьте цены и часы работы перед поездкой. План обновляется
-        только по вашему запросу.
-      </p>
-      <article
-        v-for="row in reportRows"
-        :key="row.input.date"
-        :class="style.reportDay">
-        <SectionHeader
-          :header="`День ${row.number} · ${shortDate(row.input.date)}`"
-          level="h3" />
-        <p
-          v-if="row.error"
-          :class="style.warning">
-          {{ row.error }}
-        </p>
-        <p
-          v-if="!row.current"
-          :class="style.status">
-          {{ rowStatus(row) }}
-        </p>
-        <template v-if="row.saved">
-          <p
-            v-if="!row.current"
-            :class="style.warning">
-            Ниже — предыдущий отчёт. Он не учитывает изменения плана.
-          </p>
-          <Badge :variant="row.saved.result.pace === 'busy' ? 'orange' : 'neutral'">
-            {{ paceLabel(row.saved.result.pace) }}
-          </Badge>
-          <p>{{ row.saved.result.summary }}</p>
-          <ul
-            v-if="row.saved.result.recommendations.length"
-            :class="style.notes">
-            <li
-              v-for="(recommendation, index) in row.saved.result.recommendations"
-              :key="index">
-              {{ recommendation }}
-            </li>
-          </ul>
+      <template v-if="row.current && row.saved">
+        <div
+          v-if="row.saved.result.costs.length"
+          :class="style.costs">
           <div
-            v-if="row.saved.result.costs.length"
-            :class="style.costs">
-            <div
-              v-for="cost in row.saved.result.costs"
-              :key="cost.eventId"
-              :class="style.cost">
-              <div>
-                <strong>{{ eventTitle(row, cost.eventId) }}</strong>
-                <small>{{ cost.note }}</small>
-              </div>
-              <span>≈ {{ money(cost.amount) }}</span>
+            v-for="cost in row.saved.result.costs"
+            :key="cost.eventId"
+            :class="style.cost">
+            <div>
+              <strong>{{ eventTitle(row, cost.eventId) }}</strong>
             </div>
+            <span>≈ {{ money(cost.amount) }}</span>
           </div>
-          <div :class="style.total">
-            <span>За день</span>
-            <strong>≈ {{ money(dayTotal(row.saved.result)) }}</strong>
-          </div>
-          <ul
-            v-if="row.saved.result.assumptions.length"
-            :class="style.notes">
-            <li
-              v-for="(assumption, index) in row.saved.result.assumptions"
-              :key="index">
-              {{ assumption }}
-            </li>
-          </ul>
-          <small :class="style.footnote">
-            Сохранено {{ formatTimestamp(row.saved.analyzedAt) }}
-          </small>
-        </template>
-      </article>
-      <template #footer>
-        <Button
-          :disabled="running || !reportRows.length"
-          @click="analyze(reportDate ? 'day' : 'all', reportDate)">
-          {{ running ? 'Анализируем…' : 'Проверить изменения' }}
-        </Button>
+        </div>
+        <div :class="style.total">
+          <span>За день</span>
+          <strong>≈ {{ money(dayTotal(row.saved.result)) }}</strong>
+        </div>
+        <small :class="style.footnote">Сохранено {{ formatTimestamp(row.saved.analyzedAt) }}</small>
       </template>
-    </Drawer>
-  </div>
+    </article>
+    <div
+      v-if="!reportDate"
+      :class="style.total">
+      <span>
+        {{
+          completedCount === reportRows.length
+            ? 'Итого по плану'
+            : `Промежуточный итог · ${completedCount} из ${reportRows.length} дней`
+        }}
+      </span>
+      <strong>≈ {{ money(total) }}</strong>
+    </div>
+    <template #footer>
+      <Button
+        :disabled="running || !reportRows.length"
+        @click="analyze(reportDate ? 'day' : 'all', reportDate)">
+        <PhCalculator :size="17" />
+        {{
+          running
+            ? 'Рассчитываем…'
+            : completedCount === reportRows.length
+              ? 'Обновить расчёт'
+              : 'Рассчитать стоимость'
+        }}
+      </Button>
+    </template>
+  </Drawer>
 </template>
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
-import { PhCalculator, PhSparkle } from '@phosphor-icons/vue'
-import { Badge, Button, Drawer } from '@/components/ui'
+import { PhCalculator } from '@phosphor-icons/vue'
+import { Button, Drawer, Tab } from '@/components/ui'
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import { useAnalysisStore } from '@/stores/analysis'
 import { useTravelStore } from '@/stores/travel'
 import type { Trip } from '@/types/trip.types'
-import type { AnalysisDayRow, DayAnalysis } from '@/types/analysis.types'
+import type { AnalysisDayRow } from '@/types/analysis.types'
 import { analysisFingerprint, analysisKey, dayTotal } from '@/utils/dayAnalysis'
 import { createAnalysisInput } from '@/utils/analysisInput'
 import { money, shortDate } from '@/composables/format'
@@ -229,7 +126,7 @@ import style from './TripAnalysis.module.scss'
 
 export default defineComponent({
   name: 'TripAnalysis',
-  components: { Badge, Button, Drawer, SectionHeader, PhCalculator, PhSparkle },
+  components: { Button, Drawer, Tab, SectionHeader, PhCalculator },
   props: {
     trip: { type: Object as PropType<Trip>, required: true },
     days: { type: Array as PropType<string[]>, required: true },
@@ -237,7 +134,7 @@ export default defineComponent({
     today: { type: Boolean, default: false },
   },
   data() {
-    return { style, running: false, budgetOpen: false, reportOpen: false, reportDate: '' }
+    return { style, running: false, reportOpen: false, reportDate: '' }
   },
   computed: {
     analysisStore() {
@@ -278,16 +175,13 @@ export default defineComponent({
         : this.rows
     },
     completedCount(): number {
-      return this.rows.filter((row) => row.current).length
+      return this.reportRows.filter((row) => row.current).length
     },
     staleCount(): number {
       return this.rows.filter((row) => row.saved && !row.current).length
     },
-    hasErrors(): boolean {
-      return this.rows.some((row) => !!row.error && !row.current)
-    },
     total(): number {
-      return this.rows.reduce(
+      return this.reportRows.reduce(
         (sum, row) => sum + (row.current && row.saved ? dayTotal(row.saved.result) : 0),
         0,
       )
@@ -314,17 +208,6 @@ export default defineComponent({
         this.running = false
       }
     },
-    async calculateBudget() {
-      if (this.running) return
-      this.budgetOpen = true
-      this.running = true
-      const inputs = this.rows.map((row) => row.input)
-      try {
-        await this.analysisStore.analyzeDays(inputs)
-      } finally {
-        this.running = false
-      }
-    },
     rowStatus(row: AnalysisDayRow) {
       if (row.pending) return 'Анализируем…'
       if (row.error) return 'Не удалось рассчитать'
@@ -335,13 +218,6 @@ export default defineComponent({
       return (
         row.input.events.find((event) => event.id === id)?.title || 'Событие из предыдущего плана'
       )
-    },
-    paceLabel(pace: DayAnalysis['pace']) {
-      return {
-        relaxed: 'Спокойный день',
-        balanced: 'Сбалансированный день',
-        busy: 'Насыщенный день',
-      }[pace]
     },
     formatTimestamp(value: string) {
       return new Date(value).toLocaleString('ru-RU', {

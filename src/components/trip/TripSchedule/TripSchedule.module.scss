@@ -101,10 +101,6 @@
       align-items: flex-start;
       flex-wrap: wrap;
       gap: var(--space-4);
-
-      :is(button, a) {
-        width: 100%;
-      }
     }
   }
 

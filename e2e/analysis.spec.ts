@@ -66,7 +66,7 @@ function report(input: DayAnalysisInput) {
   }
 }
 
-test('budget persists and only the changed day is recalculated', async ({ page }) => {
+test('cost drawer keeps the schedule compact and caches calculations', async ({ page }) => {
   await seed(page)
   const requests: string[] = []
   await page.route('**/api/ai/day-analysis', async (route) => {
@@ -75,78 +75,51 @@ test('budget persists and only the changed day is recalculated', async ({ page }
     await route.fulfill({ json: report(input) })
   })
   await page.goto('/trips/florence/plan')
-  const calculate = page.getByRole('button', { name: 'Рассчитать стоимость', exact: true })
-  await calculate.click()
-  await expect(page.getByText('Итого по плану', { exact: true })).toBeVisible()
-  const total = page.getByText('Итого по плану', { exact: true }).locator('..')
-  await expect(total).toContainText(/2\s*000/)
-  expect(requests.sort()).toEqual(['2027-05-01', '2027-05-02'])
-  await calculate.click()
-  await expect(calculate).toBeEnabled()
-  expect(requests).toHaveLength(2)
-  await page.reload()
-  await calculate.click()
-  await expect(total).toContainText(/2\s*000/)
-  expect(requests).toHaveLength(2)
-  await page.getByRole('button', { name: 'Добавить событие', exact: true }).click()
-  const form = page.getByRole('dialog')
-  await form.getByLabel('Название', { exact: false }).fill('Ещё один музей')
-  await form.getByRole('button', { name: 'Добавить', exact: true }).click()
-  await expect(page.getByText(/План изменился/)).toBeVisible()
-  await expect(page.getByText('Промежуточный итог', { exact: false })).toBeVisible()
-  expect(requests).toHaveLength(2)
-  await calculate.click()
-  await expect(total).toContainText(/3\s*000/)
-  expect(requests).toEqual(['2027-05-01', '2027-05-02', '2027-05-02'])
-  await page.getByRole('button', { name: 'Анализ всех дней', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Рассчитать стоимость', exact: true })).toHaveCount(
+    0,
+  )
+  await page.getByRole('button', { name: 'Стоимость', exact: true }).click()
   const drawer = page.getByRole('dialog')
-  await expect(drawer.getByRole('heading', { name: 'Анализ плана', exact: true })).toBeVisible()
-  await expect(drawer.getByText('Оставьте время на отдых.')).toHaveCount(2)
-  expect(requests).toHaveLength(3)
+  await drawer.getByRole('button', { name: 'Рассчитать стоимость', exact: true }).click()
+  await expect(drawer.getByText('Второй музей', { exact: true })).toBeVisible()
+  expect(requests).toEqual(['2027-05-02'])
+  await drawer.getByRole('button', { name: 'Вся поездка', exact: true }).click()
+  await drawer.getByRole('button', { name: 'Рассчитать стоимость', exact: true }).click()
+  await expect(drawer.getByText('Итого по плану').locator('..')).toContainText(/2\s*000/)
+  await expect(drawer.getByText('Оставьте время на отдых.')).toHaveCount(0)
+  await expect(drawer.getByText('Сбалансированный день')).toHaveCount(0)
+  await expect(drawer.getByText('Примерный входной билет.')).toHaveCount(0)
+  await expect(drawer.getByText(/Отчёт за/)).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /≈.*1.*000/ })).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: /≈.*1.*000/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Обновить расчёт' }).click()
+  await expect(page.getByRole('button', { name: 'Обновить расчёт' })).toBeEnabled()
+  expect(requests).toEqual(['2027-05-02', '2027-05-01'])
 })
 
-test('individual analysis and partial provider failures can be retried', async ({ page }) => {
+test('failed costs can be retried on mobile without horizontal overflow', async ({ page }) => {
   await seed(page)
-  const requests: string[] = []
+  await page.setViewportSize({ width: 360, height: 780 })
   let fail = true
   await page.route('**/api/ai/day-analysis', async (route) => {
-    const input = route.request().postDataJSON() as DayAnalysisInput
-    requests.push(input.date)
-    if (input.date === '2027-05-01' && fail) {
+    if (fail) {
       await route.fulfill({ status: 429, json: { error: 'Достигнут лимит Cloudflare.' } })
       return
     }
-    await route.fulfill({ json: report(input) })
-  })
-  await page.goto('/trips/florence/plan')
-  await page.getByRole('button', { name: 'Анализ дня', exact: true }).click()
-  await expect(page.getByRole('dialog').getByText('Отчёт за 2027-05-02')).toBeVisible()
-  expect(requests).toEqual(['2027-05-02'])
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  const calculate = page.getByRole('button', { name: 'Рассчитать стоимость', exact: true })
-  await calculate.click()
-  await expect(page.getByText('Достигнут лимит Cloudflare.')).toBeVisible()
-  await expect(page.getByText(/Промежуточный итог/)).toBeVisible()
-  fail = false
-  await calculate.click()
-  await expect(page.getByText('Итого по плану', { exact: true }).locator('..')).toContainText(
-    /2\s*000/,
-  )
-  expect(requests).toEqual(['2027-05-02', '2027-05-01', '2027-05-01'])
-})
-
-test('analysis controls and report fit a mobile viewport', async ({ page }) => {
-  await seed(page)
-  await page.setViewportSize({ width: 360, height: 780 })
-  await page.route('**/api/ai/day-analysis', async (route) => {
     await route.fulfill({ json: report(route.request().postDataJSON()) })
   })
   await page.goto('/trips/florence/plan')
-  await page.getByRole('button', { name: 'Рассчитать стоимость', exact: true }).click()
-  await expect(page.getByText('Итого по плану', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Стоимость', exact: true }).click()
+  const drawer = page.getByRole('dialog')
+  await drawer.getByRole('button', { name: 'Рассчитать стоимость', exact: true }).click()
+  await expect(drawer.getByText('Достигнут лимит Cloudflare.')).toBeVisible()
+  fail = false
+  await drawer.getByRole('button', { name: 'Рассчитать стоимость', exact: true }).click()
+  await expect(drawer.getByText('За день').locator('..')).toContainText(/1\s*000/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.getByRole('button', { name: 'Подробности и допущения по дням' }).click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })

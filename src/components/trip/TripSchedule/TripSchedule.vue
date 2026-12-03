@@ -28,6 +28,14 @@
         :paragraph="selectedDayLabel"
         :class="style.sectionHeader">
         <template #actions>
+          <TripAnalysis
+            v-if="trip"
+            :key="trip.id"
+            :trip="trip"
+            :days="days"
+            :selected-day="selectedDay"
+            :today="isToday" />
+
           <Button
             v-if="canAddEvent"
             size="sm"
@@ -37,13 +45,6 @@
           </Button>
         </template>
       </SectionHeader>
-      <TripAnalysis
-        v-if="trip"
-        :key="trip.id"
-        :trip="trip"
-        :days="days"
-        :selected-day="selectedDay"
-        :today="isToday" />
       <div :class="style.underHeader">
         <p
           v-if="canEdit && events.length > 1"
