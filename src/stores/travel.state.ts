@@ -100,6 +100,11 @@ export function createTravelState() {
     }
   }
 
+  const profile = restore<Profile>('profile', {
+    name: 'Александр',
+    email: 'alex@example.com',
+  })
+
   return {
     trips: restoreTrips(),
     events,
@@ -109,11 +114,7 @@ export function createTravelState() {
     checklists: restore<Checklist[]>('checklists', initialChecklists),
     participants: restore<Participant[]>('participants', initialParticipants),
     expenses,
-    profile: restore<Profile>('profile', {
-      name: 'Александр',
-      email: 'alex@example.com',
-      notifications: true,
-    }),
+    profile: { name: profile.name, email: profile.email },
     session: restore('session', false),
     passwordCredential: readPasswordCredential(),
     toast: '',

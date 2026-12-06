@@ -116,7 +116,7 @@ describe('travel data', () => {
   it('preserves legacy plans when migrating to the Tripper storage namespace', async () => {
     localStorage.setItem(
       'tripplan:profile',
-      JSON.stringify({ name: 'Мария', email: 'maria@example.com', notifications: false }),
+      JSON.stringify({ name: 'Мария', email: 'maria@example.com' }),
     )
     const store = useTravelStore()
     expect(store.profile.name).toBe('Мария')

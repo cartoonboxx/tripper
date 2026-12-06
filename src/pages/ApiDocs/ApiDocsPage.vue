@@ -27,11 +27,12 @@
       <div>
         <div :class="style.noticeTitle">
           <strong>Проект контракта</strong>
-          <Badge variant="neutral">v0.1 · draft</Badge>
+          <Badge variant="neutral">v0.3 · draft</Badge>
         </div>
         <p>
-          Сейчас данные хранятся в браузере. Описанные API, ORM и PostgreSQL ещё не реализованы. Эта
-          страница — спецификация для разработки бэкенда, без отправки запросов.
+          В бэкенде созданы NestJS, TypeORM и 14 моделей PostgreSQL. Таблицы отражают текущие
+          Entity, а HTTP API ниже — целевой контракт: бизнес-логика и авторизация пока не
+          реализованы. Страница не отправляет запросы.
         </p>
       </div>
     </div>
@@ -108,8 +109,8 @@
           <PhArrowRight :size="20" />
           <div>
             <PhDatabase :size="22" />
-            <strong>PostgreSQL + файлы</strong>
-            <span>ORM и объектное хранилище</span>
+            <strong>PostgreSQL + TypeORM</strong>
+            <span>14 Entity и строковое поле photo</span>
           </div>
         </div>
       </section>
@@ -192,40 +193,40 @@
             <dt>Формат</dt>
             <dd>
               JSON, camelCase, UUID. Ответ: { data }; список: { data, meta: { nextCursor } }. DELETE
-              и logout возвращают 204 без тела. Для файлов — multipart/form-data и двоичный ответ.
+              и logout возвращают 204 без тела. photo — одна строка с URL или путём к фотографии.
             </dd>
           </div>
           <div>
             <dt>Пагинация</dt>
             <dd>
               limit от 1 до 100, по умолчанию 50. cursor берётся из предыдущего ответа; null
-              означает конец. Поездки сортируются по start, id; события по starts_at, id; остальные
-              списки по created_at, id. Пункты списка — по position.
+              означает конец. Поездки сортируются по startDate, id; события — по startDate,
+              startTime, id; остальные списки — по id. Пункты списка — по position. Курсор учитывает
+              поля сортировки.
             </dd>
           </div>
           <div>
             <dt>Время события</dt>
             <dd>
-              Дата берётся из выбранного дня. Изменение начала ставит окончание на час позже, если
-              окончание не передано явно. Сервер хранит starts_at / ends_at и возвращает day / start
-              / end / endDay в зоне поездки. Неоднозначное или несуществующее локальное время при
-              переходе на летнее время отклоняется с 422.
+              Событие хранит startDate, startTime, endDate и endTime без часового пояса. Окончание
+              строго позже начала. Даты поездки — календарные даты; состояние и архив вычисляются на
+              фронтенде по текущей локальной дате пользователя.
             </dd>
           </div>
           <div>
             <dt>Место и фото</dt>
             <dd>
-              У события нет своей категории. placeCategory вычисляется по placeId; imageUrl — фото
-              места, иначе собственное фото события, иначе null. Свои фото сохраняются при привязке
-              и отвязке места.
+              У события нет своей категории. photo содержит собственную фотографию записи, пустая
+              строка означает её отсутствие. Клиент может предпочесть фотографию связанного места
+              при отображении события, сохраняя собственное фото события.
             </dd>
           </div>
           <div>
-            <dt>Загрузка</dt>
+            <dt>Фотография</dt>
             <dd>
-              Только JPG, PNG, WebP до 1 МБ. Загрузка возвращает mediaId; затем он передаётся в
-              запись. Сначала меняется ссылка в БД, затем старый неиспользуемый файл можно удалить.
-              Медиа доступны только владельцу и участникам связанных поездок.
+              У поездки, места и события одно поле photo типа text. Таблица медиа и ссылки на
+              метаданные файлов отсутствуют. Загрузка одной фотографии описана в POST /media:
+              успешный ответ 201 содержит только строку photo.
             </dd>
           </div>
           <div>
@@ -275,8 +276,8 @@
           paragraph="Документация описывает цель; текущий клиент продолжает работать локально." />
         <ol :class="style.migration">
           <li>
-            Выбрать ORM, создать миграции по SQL-проекту и серверные проверки доступа. Добавить
-            интеграционные тесты ролей, владельцев и удаления связей.
+            TypeORM Entity уже созданы и проверяются на PostgreSQL. Подготовить миграции для
+            существующей базы и реализовать сервисные проверки ролей, владельцев и связей.
           </li>
           <li>
             Реализовать сессии, регистрацию, вход и профиль. Локальные пароли и session=true не
@@ -289,12 +290,12 @@
             совпадении.
           </li>
           <li>
-            Загрузить собственные data URL как media; задать зону поездки. Восстановить starts_at /
-            ends_at, отдельно проверив события через полночь.
+            Перенести одну фотографию в photo. Преобразовать day/start/end клиента в
+            startDate/startTime/endDate/endTime, учитывая события через полночь.
           </li>
           <li>
-            Заменить чтение Pinia/localStorage адаптерами API. Trip.role, imageUrl, placeCategory и
-            суммы DTO не должны без преобразования подменять текущие клиентские типы.
+            Заменить чтение Pinia/localStorage адаптерами API. Trip.role, photo, avatarColor, даты и
+            десятичные суммы DTO не должны без преобразования подменять текущие клиентские типы.
           </li>
         </ol>
       </section>
@@ -304,8 +305,51 @@
       v-else-if="tab === 'api'"
       :class="style.sections">
       <SectionHeader
-        header="HTTP API"
+        header="Целевой HTTP API"
         paragraph="Раскройте маршрут, чтобы увидеть права, параметры, примеры и JSON Schema. Запросы на сервер отсюда не выполняются." />
+      <div :class="style.resourceTabs">
+        <Tab
+          v-for="item in resourceTabs"
+          variant="line"
+          :key="item.value"
+          :active="resource === item.value"
+          @click="selectResource(item.value)">
+          {{ item.label }}
+          <span :class="style.resourceCount">{{ item.count }}</span>
+        </Tab>
+      </div>
+      <details :class="style.schema">
+        <summary>Текущие контроллеры · {{ filteredCurrentRoutes.length }} маршрутов</summary>
+        <p :class="style.caption">
+          Фактические пути NestJS без префикса /api/v1. Сервисы пока возвращают строки-заглушки; DTO
+          запросов пустые. Для POST успешный статус 201, для остальных показанных методов — 200.
+          Авторизация и загрузка файлов ещё не реализованы.
+        </p>
+        <div :class="style.tableScroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Метод</th>
+                <th>Путь</th>
+                <th>HTTP</th>
+                <th>Реализация</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="route in filteredCurrentRoutes"
+                :key="`${route.method} ${route.path}`">
+                <td>{{ route.method }}</td>
+                <td>
+                  <code>{{ route.path }}</code>
+                </td>
+                <td>{{ route.status }}</td>
+                <td>{{ route.description }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
       <div :class="style.filters">
         <Input
           v-model="apiSearch"
@@ -319,14 +363,10 @@
           label="HTTP-метод"
           :options="methodOptions"
           size="sm" />
-        <Select
-          v-model="group"
-          label="Раздел API"
-          :options="groupOptions"
-          size="sm" />
       </div>
       <p :class="style.caption">
-        Показано {{ filteredEndpoints.length }} из {{ endpoints.length }} маршрутов · /api/v1
+        Показано {{ filteredEndpoints.length }} из {{ resourceEndpoints.length }} маршрутов ·
+        /api/v1{{ resource }}
       </p>
       <details
         v-for="endpoint in filteredEndpoints"
@@ -347,6 +387,7 @@
         <div :class="style.endpointBody">
           <div :class="style.metadata">
             <Badge variant="neutral">{{ endpoint.group }}</Badge>
+            <Badge variant="neutral">Целевой контракт</Badge>
             <span>{{ endpoint.access }}</span>
             <code>HTTP {{ endpoint.status }}</code>
           </div>
@@ -386,7 +427,7 @@
             <div v-if="endpoint.requestSchema">
               <SectionHeader
                 :header="
-                  endpoint.requestSchema === 'MediaUpload'
+                  endpoint.requestContentType === 'multipart/form-data'
                     ? 'Запрос · multipart/form-data'
                     : 'Пример запроса'
                 "
@@ -439,12 +480,12 @@
       :class="style.sections">
       <SectionHeader
         header="Таблицы и модели ORM"
-        paragraph="Проект PostgreSQL, независимый от ORM-библиотеки. snake_case в БД преобразуется в camelCase API через DTO." />
+        paragraph="Текущие TypeORM Entity PostgreSQL: поля, ограничения и индексы. snake_case в БД преобразуется в camelCase API через DTO." />
       <section :class="style.panel">
         <SectionHeader
           header="Связи между моделями"
           level="h3"
-          paragraph="PK — первичный ключ, FK — внешний. UUID назначаются сервером; updated_at обновляется ORM, в SQL нет скрытых триггеров." />
+          paragraph="PK — первичный ключ, FK — внешний. UUID генерируются PostgreSQL. SQL отражает текущие Entity и предназначен для пустой базы." />
         <div :class="style.tableScroll">
           <table>
             <thead>
@@ -560,6 +601,7 @@
   </div>
 </template>
 <script lang="ts">
+import { currentRoutes } from './api-docs.runtime'
 import { defineComponent, markRaw } from 'vue'
 import {
   PhArrowRight,
@@ -613,6 +655,7 @@ export default defineComponent({
       style,
       endpoints: markRaw(endpoints),
       tables: markRaw(tables),
+      currentRoutes: markRaw(currentRoutes),
       dtoSchemas: markRaw(dtoSchemas),
       overviewNotes,
       permissions,
@@ -625,7 +668,7 @@ export default defineComponent({
       apiSearch: '',
       ormSearch: '',
       method: '',
-      group: '',
+      resource: '',
       downloadError: '',
       errors: [
         { code: 400, text: 'Некорректный запрос' },
@@ -646,21 +689,42 @@ export default defineComponent({
     }
   },
   computed: {
-    groupOptions() {
+    resourceTabs() {
+      const resources = [
+        ...new Set(this.endpoints.map((endpoint) => `/${endpoint.path.split('/')[1]}`)),
+      ]
       return [
-        { label: 'Все разделы', value: '' },
-        ...[...new Set(this.endpoints.map((endpoint) => endpoint.group))].map((value) => ({
+        { label: 'Все', value: '', count: this.endpoints.length },
+        ...resources.map((value) => ({
           label: value,
           value,
+          count: this.endpoints.filter(
+            (endpoint) => endpoint.path === value || endpoint.path.startsWith(`${value}/`),
+          ).length,
         })),
       ]
     },
-    filteredEndpoints() {
-      const search = this.apiSearch.trim().toLocaleLowerCase('ru')
+    resourceEndpoints() {
       return this.endpoints.filter(
         (endpoint) =>
+          !this.resource ||
+          endpoint.path === this.resource ||
+          endpoint.path.startsWith(`${this.resource}/`),
+      )
+    },
+    filteredCurrentRoutes() {
+      return this.currentRoutes.filter(
+        (route) =>
+          !this.resource ||
+          route.path === this.resource ||
+          route.path.startsWith(`${this.resource}/`),
+      )
+    },
+    filteredEndpoints() {
+      const search = this.apiSearch.trim().toLocaleLowerCase('ru')
+      return this.resourceEndpoints.filter(
+        (endpoint) =>
           (!this.method || endpoint.method === this.method) &&
-          (!this.group || endpoint.group === this.group) &&
           `${endpoint.path} ${endpoint.summary} ${endpoint.description} ${endpoint.group}`
             .toLocaleLowerCase('ru')
             .includes(search),
@@ -681,10 +745,13 @@ export default defineComponent({
     format(value: unknown) {
       return JSON.stringify(value, null, 2)
     },
+    selectResource(resource: string) {
+      this.resource = resource
+      this.resetApi()
+    },
     resetApi() {
       this.apiSearch = ''
       this.method = ''
-      this.group = ''
     },
     downloadOpenApi() {
       this.download(

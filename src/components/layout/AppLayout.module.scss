@@ -234,23 +234,6 @@
   }
 }
 
-.notificationButton {
-  position: relative;
-  color: var(--text);
-}
-
-.notificationDot {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  background: var(--primary);
-  border: 2px solid white;
-  border-radius: var(--radius-round);
-  right: var(--space-3);
-  top: var(--space-2);
-  box-sizing: content-box;
-}
-
 .mainContent {
   width: 100%;
   max-width: var(--content-width);
@@ -300,16 +283,6 @@
   padding: var(--space-3) var(--space-10);
   font-size: var(--text-sm);
   @include flex;
-}
-
-.notificationItem {
-  @include flex(var(--space-4));
-  align-items: flex-start;
-
-  p {
-    color: var(--muted);
-    line-height: 1.7;
-  }
 }
 
 .mobileBrand {

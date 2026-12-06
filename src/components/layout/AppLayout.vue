@@ -58,16 +58,6 @@
             <PhSun :size="18" />
             Время планировать новое
           </span>
-          <Button
-            variant="ghost"
-            icon-only
-            @click="notifications = true"
-            :class="style.notificationButton">
-            <PhBell :size="22" />
-            <span
-              v-if="store.profile.notifications"
-              :class="style.notificationDot" />
-          </Button>
           <span :class="style.topbarDivider" />
           <FloatingPopup
             v-model:open="userPopup"
@@ -119,18 +109,6 @@
       </footer>
     </div>
     <MobileNavigation />
-    <Modal
-      :open="notifications"
-      title="Уведомления"
-      @close="notifications = false">
-      <div :class="style.notificationItem">
-        <span :class="sharedStyle.softIcon"><PhCompass /></span>
-        <div>
-          <strong>Путешествие начинается здесь</strong>
-          <p>Создайте поездку, добавьте любимые места и пригласите друзей.</p>
-        </div>
-      </div>
-    </Modal>
   </div>
 </template>
 
@@ -141,7 +119,6 @@ import { defineComponent } from 'vue'
 import {
   PhCode,
   PhSquaresFour,
-  PhBell,
   PhCaretDown,
   PhCaretRight,
   PhCompass,
@@ -164,7 +141,6 @@ export default defineComponent({
     PhCode,
     FloatingPopup,
     PhSquaresFour,
-    PhBell,
     PhCaretDown,
     PhCaretRight,
     PhCompass,
@@ -183,10 +159,8 @@ export default defineComponent({
     return {
       sharedStyle,
       style,
-      notifications: false,
       userPopup: false,
       online: navigator.onLine,
-      PhBell: markRawValue(PhBell),
       PhCaretDown: markRawValue(PhCaretDown),
       PhCaretRight: markRawValue(PhCaretRight),
       PhCompass: markRawValue(PhCompass),

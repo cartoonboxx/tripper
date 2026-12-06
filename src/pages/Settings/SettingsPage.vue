@@ -34,15 +34,6 @@
             type="email"
             autocomplete="email" />
         </div>
-        <div :class="style.settingsPreference">
-          <div>
-            <strong>Уведомления в приложении</strong>
-            <p>Напоминания о планах и новых возможностях.</p>
-          </div>
-          <Switch
-            v-model="form.notifications"
-            label="Уведомления в приложении" />
-        </div>
         <div :class="sharedStyle.formActions">
           <Button type="submit">
             <PhCheck :size="16" />
@@ -206,7 +197,7 @@ import { categoryDomains, defaultCategories } from '@/data/categories.data'
 import type { CategoryDomain } from '@/types/category.types'
 import { PhCheck, PhLockKey, PhSignOut, PhUser, PhTrash } from '@phosphor-icons/vue'
 import { useTravelStore } from '@/stores/travel'
-import { Card, Input, Button, Avatar, Switch, Modal, Badge } from '@/components/ui'
+import { Card, Input, Button, Avatar, Modal, Badge } from '@/components/ui'
 
 export default defineComponent({
   name: 'SettingsPage',
@@ -221,7 +212,6 @@ export default defineComponent({
     Input,
     Button,
     Avatar,
-    Switch,
     Modal,
     Badge,
   },

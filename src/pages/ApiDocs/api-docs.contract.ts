@@ -1,4 +1,5 @@
 import { dtoSchemas, endpoints, tables } from './api-docs.data'
+import { currentRoutes } from './api-docs.runtime'
 import type { ApiEndpoint, OrmTable } from './ApiDocs.types'
 
 export function tableSql(table: OrmTable): string {
@@ -12,10 +13,11 @@ export function tableSql(table: OrmTable): string {
 }
 
 export const sqlSchema = [
-  '-- Tripper: proposed PostgreSQL schema. No backend or migrations are installed.',
-  '-- UUIDs are assigned by the server. updated_at is maintained by the ORM.',
-  '-- Domain, ownership, media access and membership checks also require application validation.',
+  '-- Tripper: PostgreSQL schema matching the current TypeORM entities.',
+  '-- Schema export for an empty database, not an upgrade migration.',
+  '-- Ownership, membership and cross-record business rules still require service validation.',
   'BEGIN;',
+  'CREATE EXTENSION IF NOT EXISTS "uuid-ossp";',
   ...tables.map(tableSql),
   'COMMIT;',
 ].join('\n\n')
@@ -33,7 +35,8 @@ export function endpointParameters(endpoint: ApiEndpoint) {
       name,
       in: 'path',
       required: true,
-      description: name === 'day' ? 'День в зоне поездки' : `Параметр ${name}`,
+      description:
+        name === 'day' ? 'Календарный день поездки без часового пояса' : `Параметр ${name}`,
       schema,
     }
   })
@@ -75,28 +78,6 @@ export function buildOpenApi() {
         content: { 'application/json': { schema: ref('ApiError') } },
       }
     }
-    if (endpoint.requestSchema === 'MediaUpload') {
-      for (const [code, description] of [
-        [413, 'Файл больше 1 МБ'],
-        [415, 'Формат изображения не поддерживается'],
-      ] as const) {
-        responses[code] = {
-          description,
-          content: { 'application/json': { schema: ref('ApiError') } },
-        }
-      }
-    }
-    if (endpoint.path === '/media/{mediaId}/content') {
-      responses[200] = {
-        description: 'Изображение после проверки доступа',
-        content: Object.fromEntries(
-          ['image/jpeg', 'image/png', 'image/webp'].map((type) => [
-            type,
-            { schema: { type: 'string', format: 'binary' } },
-          ]),
-        ),
-      }
-    }
     const parameters: unknown[] = endpointParameters(endpoint)
     if (!['GET'].includes(endpoint.method)) {
       parameters.push({
@@ -109,6 +90,7 @@ export function buildOpenApi() {
     }
     const operation = {
       operationId: endpoint.id,
+      'x-implementation': 'planned',
       tags: [endpoint.group],
       summary: endpoint.summary,
       description: `${endpoint.description}\nДоступ: ${endpoint.access}.`,
@@ -119,11 +101,9 @@ export function buildOpenApi() {
             requestBody: {
               required: true,
               content: {
-                [endpoint.requestSchema === 'MediaUpload'
-                  ? 'multipart/form-data'
-                  : 'application/json']: {
+                [endpoint.requestContentType || 'application/json']: {
                   schema: ref(endpoint.requestSchema),
-                  ...(endpoint.requestSchema === 'MediaUpload'
+                  ...(endpoint.requestContentType === 'multipart/form-data'
                     ? {}
                     : { example: endpoint.request }),
                 },
@@ -138,14 +118,15 @@ export function buildOpenApi() {
   }
   return {
     openapi: '3.1.0',
+    'x-current-backend': { basePath: '/', routes: currentRoutes },
     info: {
       title: 'Tripper API — проект контракта',
-      version: '0.1.0-draft',
+      version: '0.3.0-draft',
       description:
-        'Предлагаемый API по сценариям Vue/Pinia приложения. HTTP-сервер, ORM и миграции ещё не реализованы. Модель серверных аккаунтов и владения данными дополняет локальный прототип.',
+        'Целевой HTTP-контракт на основе текущих TypeORM Entity PostgreSQL. NestJS и модели созданы, но бизнес-маршруты /api/v1, авторизация и проверки прав пока не реализованы. SQL-экспорт отражает текущие модели.',
     },
     servers: [
-      { url: '/api/v1', description: 'Предлагаемый базовый путь, сервер ещё не реализован' },
+      { url: '/api/v1', description: 'Целевой базовый путь; бизнес-маршруты пока не реализованы' },
     ],
     tags: [...new Set(endpoints.map((endpoint) => endpoint.group))].map((name) => ({ name })),
     security: [{ sessionCookie: [] }],
@@ -168,7 +149,7 @@ export const errorExample = {
   error: {
     code: 'VALIDATION_ERROR',
     message: 'Проверьте поля запроса.',
-    fields: { end: 'Окончание должно быть позже начала.' },
+    fields: { endTime: 'Окончание должно быть позже начала.' },
     requestId: 'req_01_example',
   },
 }

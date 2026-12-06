@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 for (const width of [1440, 375]) {
-  test(`notifications appear above an open modal at ${width}px`, async ({ page }) => {
+  test(`toasts appear above an open modal at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', {

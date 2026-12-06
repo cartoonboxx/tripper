@@ -71,7 +71,6 @@ export interface Expense {
 export interface Profile {
   name: string
   email: string
-  notifications: boolean
 }
 export interface SelectOption {
   label: string

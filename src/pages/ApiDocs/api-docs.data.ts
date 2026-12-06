@@ -3,7 +3,7 @@ import type { ApiEndpoint, OrmTable } from './ApiDocs.types'
 export const endpoints: ApiEndpoint[] = [
   {
     id: 'operation1',
-    group: 'Авторизация',
+    group: '/auth',
     method: 'GET',
     path: '/auth/csrf',
     summary: 'Получить CSRF-токен',
@@ -21,7 +21,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation2',
-    group: 'Авторизация',
+    group: '/auth',
     method: 'POST',
     path: '/auth/registration',
     summary: 'Создать аккаунт',
@@ -43,13 +43,13 @@ export const endpoints: ApiEndpoint[] = [
         id: '10000000-0000-4000-8000-000000000001',
         name: 'Анна',
         email: 'anna@example.com',
-        notifications: true,
+        avatarColor: '#376B59',
       },
     },
   },
   {
     id: 'operation3',
-    group: 'Авторизация',
+    group: '/auth',
     method: 'POST',
     path: '/auth/login',
     summary: 'Войти',
@@ -69,13 +69,13 @@ export const endpoints: ApiEndpoint[] = [
         id: '10000000-0000-4000-8000-000000000001',
         name: 'Анна',
         email: 'anna@example.com',
-        notifications: true,
+        avatarColor: '#376B59',
       },
     },
   },
   {
     id: 'operation4',
-    group: 'Авторизация',
+    group: '/auth',
     method: 'POST',
     path: '/auth/logout',
     summary: 'Завершить сессию',
@@ -85,11 +85,11 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation5',
-    group: 'Профиль',
+    group: '/users',
     method: 'GET',
     path: '/users/me',
     summary: 'Текущий пользователь',
-    description: 'Профиль и настройка уведомлений. Хеши паролей и токенов не возвращаются.',
+    description: 'Имя, почта и цвет аватара. Хеши паролей и токенов не возвращаются.',
     access: 'Авторизованный пользователь',
     status: 200,
     responseSchema: 'UserResponse',
@@ -98,38 +98,37 @@ export const endpoints: ApiEndpoint[] = [
         id: '10000000-0000-4000-8000-000000000001',
         name: 'Анна',
         email: 'anna@example.com',
-        notifications: true,
+        avatarColor: '#376B59',
       },
     },
   },
   {
     id: 'operation6',
-    group: 'Профиль',
+    group: '/users',
     method: 'PATCH',
     path: '/users/me',
     summary: 'Обновить профиль',
     description:
-      'Имя, почта и уведомления. Уникальность нормализованного email проверяется сервером.',
+      'Изменяет имя, почту и avatarColor. Email нормализуется, цвет проверяется по формату #RRGGBB.',
     access: 'Авторизованный пользователь',
     status: 200,
     requestSchema: 'ProfilePatch',
     responseSchema: 'UserResponse',
     request: {
       name: 'Анна',
-      notifications: false,
     },
     response: {
       data: {
         id: '10000000-0000-4000-8000-000000000001',
         name: 'Анна',
         email: 'anna@example.com',
-        notifications: false,
+        avatarColor: '#376B59',
       },
     },
   },
   {
     id: 'operation7',
-    group: 'Профиль',
+    group: '/users',
     method: 'PATCH',
     path: '/users/me/password',
     summary: 'Изменить пароль',
@@ -145,24 +144,16 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation8',
-    group: 'Поездки',
+    group: '/trips',
     method: 'GET',
     path: '/trips',
     summary: 'Список поездок',
     description:
-      'Только поездки текущего участника; по умолчанию archived=false. Сортировка start ASC, id ASC; cursor учитывает оба поля. Поле role вычисляется из trip_members.',
+      'Возвращает поездки текущего участника, сортировка startDate ASC, id ASC. Все даты передаются без часового пояса. Состояние и архив вычисляет фронтенд по локальной дате пользователя. role берётся из trip_members.',
     access: 'Авторизованный пользователь',
     status: 200,
     responseSchema: 'TripList',
     query: [
-      {
-        name: 'archived',
-        in: 'query',
-        description: 'Включить только архивные поездки',
-        schema: {
-          type: 'boolean',
-        },
-      },
       {
         name: 'status',
         in: 'query',
@@ -204,16 +195,13 @@ export const endpoints: ApiEndpoint[] = [
       data: [
         {
           id: '20000000-0000-4000-8000-000000000001',
+          createdById: '10000000-0000-4000-8000-000000000001',
           name: 'Флоренция',
           country: 'Италия',
-          start: '2026-11-10',
-          end: '2026-11-15',
-          timeZone: 'Europe/Rome',
-          status: 'upcoming',
-          archived: false,
+          startDate: '2026-11-10',
+          endDate: '2026-11-15',
           notes: 'Билеты в Уффици куплены',
-          coverMediaId: null,
-          imageUrl: null,
+          photo: '',
           role: 'organizer',
         },
       ],
@@ -224,12 +212,12 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation9',
-    group: 'Поездки',
+    group: '/trips',
     method: 'POST',
     path: '/trips',
     summary: 'Создать поездку',
     description:
-      'В одной транзакции создаёт поездку и членство организатора. Длительность — не более 366 календарных дней.',
+      'Создаёт поездку и членство organizer в одной транзакции. endDate не раньше startDate. photo — одна строка с URL или путём.',
     access: 'Авторизованный пользователь',
     status: 201,
     requestSchema: 'TripCreate',
@@ -237,30 +225,26 @@ export const endpoints: ApiEndpoint[] = [
     request: {
       name: 'Флоренция',
       country: 'Италия',
-      start: '2026-11-10',
-      end: '2026-11-15',
-      timeZone: 'Europe/Rome',
+      startDate: '2026-11-10',
+      endDate: '2026-11-15',
     },
     response: {
       data: {
         id: '20000000-0000-4000-8000-000000000001',
+        createdById: '10000000-0000-4000-8000-000000000001',
         name: 'Флоренция',
         country: 'Италия',
-        start: '2026-11-10',
-        end: '2026-11-15',
-        timeZone: 'Europe/Rome',
-        status: 'upcoming',
-        archived: false,
+        startDate: '2026-11-10',
+        endDate: '2026-11-15',
         notes: 'Билеты в Уффици куплены',
-        coverMediaId: null,
-        imageUrl: null,
+        photo: '',
         role: 'organizer',
       },
     },
   },
   {
     id: 'operation10',
-    group: 'Поездки',
+    group: '/trips',
     method: 'GET',
     path: '/trips/{tripId}',
     summary: 'Получить поездку',
@@ -271,66 +255,60 @@ export const endpoints: ApiEndpoint[] = [
     response: {
       data: {
         id: '20000000-0000-4000-8000-000000000001',
+        createdById: '10000000-0000-4000-8000-000000000001',
         name: 'Флоренция',
         country: 'Италия',
-        start: '2026-11-10',
-        end: '2026-11-15',
-        timeZone: 'Europe/Rome',
-        status: 'upcoming',
-        archived: false,
+        startDate: '2026-11-10',
+        endDate: '2026-11-15',
         notes: 'Билеты в Уффици куплены',
-        coverMediaId: null,
-        imageUrl: null,
+        photo: '',
         role: 'organizer',
       },
     },
   },
   {
     id: 'operation11',
-    group: 'Поездки',
+    group: '/trips',
     method: 'PATCH',
     path: '/trips/{tripId}',
-    summary: 'Изменить или архивировать',
+    summary: 'Изменить поездку',
     description:
-      'archived=true отправляет в архив, false восстанавливает. При сужении диапазона дат с событиями снаружи или смене timeZone при существующих событиях сервер возвращает 409; события не переносятся и не удаляются молча.',
+      'Изменяет поля поездки. При сужении диапазона с событиями вне новых дат сервис должен вернуть 409. Состояние и архив не изменяются через API: их вычисляет фронтенд.',
     access: 'Организатор',
     status: 200,
     requestSchema: 'TripPatch',
     responseSchema: 'TripResponse',
     request: {
-      archived: true,
+      notes: 'Новые заметки',
     },
     response: {
       data: {
         id: '20000000-0000-4000-8000-000000000001',
+        createdById: '10000000-0000-4000-8000-000000000001',
         name: 'Флоренция',
         country: 'Италия',
-        start: '2026-11-10',
-        end: '2026-11-15',
-        timeZone: 'Europe/Rome',
-        status: 'upcoming',
-        archived: true,
+        startDate: '2026-11-10',
+        endDate: '2026-11-15',
         notes: 'Билеты в Уффици куплены',
-        coverMediaId: null,
-        imageUrl: null,
+        photo: '',
         role: 'organizer',
       },
     },
   },
   {
     id: 'operation12',
-    group: 'Поездки',
+    group: '/trips',
     method: 'DELETE',
     path: '/trips/{tripId}',
     summary: 'Удалить поездку',
     description:
-      'Удаляет её события, расходы, участников, приглашения и trip_places. Личные места и чек-листы сохраняются, у чек-листов trip_id становится NULL.',
+      'Каскадно удаляет события, расходы, участников, приглашения, связи мест, списки поездки и расчёты ИИ. Личные места и личные чек-листы с trip_id=NULL остаются.',
     access: 'Организатор',
     status: 204,
   },
   {
     id: 'operation13',
-    group: 'Места',
+    group: '/places',
     method: 'GET',
     path: '/places',
     summary: 'Библиотека мест',
@@ -380,17 +358,14 @@ export const endpoints: ApiEndpoint[] = [
       data: [
         {
           id: '30000000-0000-4000-8000-000000000001',
+          ownerId: '10000000-0000-4000-8000-000000000001',
           name: 'Сады Боболи',
           categoryId: '60000000-0000-4000-8000-000000000001',
-          categoryName: 'Парк',
           address: 'Piazza de’ Pitti, 1',
-          coordinates: {
-            latitude: 43.7629,
-            longitude: 11.2489,
-          },
-          photoMediaId: '50000000-0000-4000-8000-000000000001',
-          imageUrl: '/api/v1/media/50000000-0000-4000-8000-000000000001/content',
+          latitude: '43.7629',
+          longitude: '11.2489',
           description: 'Зелёные аллеи и вид на город',
+          photo: '/photos/museum.jpg',
         },
       ],
       meta: {
@@ -400,12 +375,12 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation14',
-    group: 'Места',
+    group: '/places',
     method: 'POST',
     path: '/places',
     summary: 'Сохранить место',
     description:
-      'Создаёт личное место, без автоматического добавления в поездку. Координаты передаются парой или null. Категория должна иметь domain=places.',
+      'Создаёт личное место без автоматического прикрепления к поездке. latitude/longitude — decimal-строки, либо обе null. Домен категории places проверяется составным FK. photo — одна строка.',
     access: 'Авторизованный пользователь',
     status: 201,
     requestSchema: 'PlaceCreate',
@@ -414,33 +389,27 @@ export const endpoints: ApiEndpoint[] = [
       name: 'Сады Боболи',
       categoryId: '60000000-0000-4000-8000-000000000001',
       address: 'Piazza de’ Pitti, 1',
-      coordinates: {
-        latitude: 43.7629,
-        longitude: 11.2489,
-      },
-      photoMediaId: '50000000-0000-4000-8000-000000000001',
+      latitude: '43.7629',
+      longitude: '11.2489',
       description: 'Зелёные аллеи и вид на город',
     },
     response: {
       data: {
         id: '30000000-0000-4000-8000-000000000001',
+        ownerId: '10000000-0000-4000-8000-000000000001',
         name: 'Сады Боболи',
         categoryId: '60000000-0000-4000-8000-000000000001',
-        categoryName: 'Парк',
         address: 'Piazza de’ Pitti, 1',
-        coordinates: {
-          latitude: 43.7629,
-          longitude: 11.2489,
-        },
-        photoMediaId: '50000000-0000-4000-8000-000000000001',
-        imageUrl: '/api/v1/media/50000000-0000-4000-8000-000000000001/content',
+        latitude: '43.7629',
+        longitude: '11.2489',
         description: 'Зелёные аллеи и вид на город',
+        photo: '/photos/museum.jpg',
       },
     },
   },
   {
     id: 'operation15',
-    group: 'Места',
+    group: '/places',
     method: 'GET',
     path: '/places/{placeId}',
     summary: 'Получить место',
@@ -452,28 +421,25 @@ export const endpoints: ApiEndpoint[] = [
     response: {
       data: {
         id: '30000000-0000-4000-8000-000000000001',
+        ownerId: '10000000-0000-4000-8000-000000000001',
         name: 'Сады Боболи',
         categoryId: '60000000-0000-4000-8000-000000000001',
-        categoryName: 'Парк',
         address: 'Piazza de’ Pitti, 1',
-        coordinates: {
-          latitude: 43.7629,
-          longitude: 11.2489,
-        },
-        photoMediaId: '50000000-0000-4000-8000-000000000001',
-        imageUrl: '/api/v1/media/50000000-0000-4000-8000-000000000001/content',
+        latitude: '43.7629',
+        longitude: '11.2489',
         description: 'Зелёные аллеи и вид на город',
+        photo: '/photos/museum.jpg',
       },
     },
   },
   {
     id: 'operation16',
-    group: 'Места',
+    group: '/places',
     method: 'PATCH',
     path: '/places/{placeId}',
     summary: 'Изменить место',
     description:
-      'Редактирует только владелец. Изменение фото и категории сразу отражается во всех связанных событиях.',
+      'Редактирует место владельца. photo содержит только собственную фотографию места. Отображение фото места в событии выполняется клиентом.',
     access: 'Владелец места',
     status: 200,
     requestSchema: 'PlacePatch',
@@ -484,34 +450,31 @@ export const endpoints: ApiEndpoint[] = [
     response: {
       data: {
         id: '30000000-0000-4000-8000-000000000001',
+        ownerId: '10000000-0000-4000-8000-000000000001',
         name: 'Сады Боболи',
         categoryId: '60000000-0000-4000-8000-000000000001',
-        categoryName: 'Парк',
         address: 'Piazza de’ Pitti, 1',
-        coordinates: {
-          latitude: 43.7629,
-          longitude: 11.2489,
-        },
-        photoMediaId: '50000000-0000-4000-8000-000000000001',
-        imageUrl: '/api/v1/media/50000000-0000-4000-8000-000000000001/content',
+        latitude: '43.7629',
+        longitude: '11.2489',
         description: 'Зелёные аллеи и вид на город',
+        photo: '/photos/museum.jpg',
       },
     },
   },
   {
     id: 'operation17',
-    group: 'Места',
+    group: '/places',
     method: 'DELETE',
     path: '/places/{placeId}',
     summary: 'Удалить место',
     description:
-      'Удаляет связи trip_places; events.place_id становится NULL. Событие сохраняет текстовую подпись места и собственное фото, если оно было загружено.',
+      'Удаляет связи trip_places; plan_events.place_id становится NULL. Событие, текстовая подпись места и собственное photo сохраняются.',
     access: 'Владелец места',
     status: 204,
   },
   {
     id: 'operation18',
-    group: 'Места',
+    group: '/trips',
     method: 'GET',
     path: '/trips/{tripId}/places',
     summary: 'Места поездки',
@@ -544,17 +507,14 @@ export const endpoints: ApiEndpoint[] = [
       data: [
         {
           id: '30000000-0000-4000-8000-000000000001',
+          ownerId: '10000000-0000-4000-8000-000000000001',
           name: 'Сады Боболи',
           categoryId: '60000000-0000-4000-8000-000000000001',
-          categoryName: 'Парк',
           address: 'Piazza de’ Pitti, 1',
-          coordinates: {
-            latitude: 43.7629,
-            longitude: 11.2489,
-          },
-          photoMediaId: '50000000-0000-4000-8000-000000000001',
-          imageUrl: '/api/v1/media/50000000-0000-4000-8000-000000000001/content',
+          latitude: '43.7629',
+          longitude: '11.2489',
           description: 'Зелёные аллеи и вид на город',
+          photo: '/photos/museum.jpg',
         },
       ],
       meta: {
@@ -564,7 +524,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation19',
-    group: 'Места',
+    group: '/trips',
     method: 'PUT',
     path: '/trips/{tripId}/places/{placeId}',
     summary: 'Прикрепить место',
@@ -575,7 +535,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation20',
-    group: 'Места',
+    group: '/trips',
     method: 'DELETE',
     path: '/trips/{tripId}/places/{placeId}',
     summary: 'Отвязать место',
@@ -586,12 +546,12 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation21',
-    group: 'События',
+    group: '/trips',
     method: 'GET',
     path: '/trips/{tripId}/events',
     summary: 'План по дням',
     description:
-      'Сортировка по starts_at, id. day интерпретируется в timeZone поездки. Категория события отсутствует: placeCategory вычисляется по связанному месту.',
+      'Сортировка startDate ASC, startTime ASC, id ASC. day — календарная дата начала события без преобразования часового пояса. Категорию связанного места клиент получает из Place.',
     access: 'Участник поездки',
     status: 200,
     responseSchema: 'EventList',
@@ -599,7 +559,7 @@ export const endpoints: ApiEndpoint[] = [
       {
         name: 'day',
         in: 'query',
-        description: 'Выбранный день YYYY-MM-DD',
+        description: 'Календарная дата начала события (YYYY-MM-DD), без часового пояса',
         schema: {
           type: 'string',
         },
@@ -629,21 +589,15 @@ export const endpoints: ApiEndpoint[] = [
         {
           id: '40000000-0000-4000-8000-000000000001',
           tripId: '20000000-0000-4000-8000-000000000001',
-          day: '2026-11-11',
-          start: '14:35',
-          end: '15:35',
-          endDay: '2026-11-11',
           title: 'Прогулка в саду',
           placeId: '30000000-0000-4000-8000-000000000001',
-          place: 'Сады Боболи',
+          placeLabelSnapshot: '',
+          startDate: '2026-11-11',
+          startTime: '14:35',
+          endDate: '2026-11-11',
+          endTime: '15:35',
           description: 'Встретиться у входа',
-          ownPhotoMediaId: null,
-          imageUrl: '/api/v1/media/50000000-0000-4000-8000-000000000001/content',
-          imageSource: 'place',
-          placeCategory: {
-            id: '60000000-0000-4000-8000-000000000001',
-            name: 'Парк',
-          },
+          photo: '/photos/museum.jpg',
         },
       ],
       meta: {
@@ -653,52 +607,48 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation22',
-    group: 'События',
+    group: '/trips',
     method: 'POST',
     path: '/trips/{tripId}/events',
     summary: 'Создать событие',
     description:
-      'day берётся из выбранного дня. Если end отсутствует, окончание на час позже start, включая переход через полночь. При placeId сервер в той же транзакции добавляет место в trip_places, если оно принадлежит организатору.',
+      'Создаёт событие с startDate/startTime и endDate/endTime без часового пояса. Окончание строго позже начала. Сервис проверяет диапазон поездки и доступ к placeId. photo — собственное фото события.',
     access: 'Организатор',
     status: 201,
     requestSchema: 'EventCreate',
     responseSchema: 'EventResponse',
     request: {
-      day: '2026-11-11',
-      start: '14:35',
       title: 'Прогулка в саду',
       placeId: '30000000-0000-4000-8000-000000000001',
+      startDate: '2026-11-11',
+      startTime: '14:35',
+      endDate: '2026-11-11',
+      endTime: '11:00',
     },
     response: {
       data: {
         id: '40000000-0000-4000-8000-000000000001',
         tripId: '20000000-0000-4000-8000-000000000001',
-        day: '2026-11-11',
-        start: '14:35',
-        end: '15:35',
-        endDay: '2026-11-11',
         title: 'Прогулка в саду',
         placeId: '30000000-0000-4000-8000-000000000001',
-        place: 'Сады Боболи',
+        placeLabelSnapshot: '',
+        startDate: '2026-11-11',
+        startTime: '14:35',
+        endDate: '2026-11-11',
+        endTime: '15:35',
         description: 'Встретиться у входа',
-        ownPhotoMediaId: null,
-        imageUrl: '/api/v1/media/50000000-0000-4000-8000-000000000001/content',
-        imageSource: 'place',
-        placeCategory: {
-          id: '60000000-0000-4000-8000-000000000001',
-          name: 'Парк',
-        },
+        photo: '/photos/museum.jpg',
       },
     },
   },
   {
     id: 'operation23',
-    group: 'События',
+    group: '/trips',
     method: 'GET',
     path: '/trips/{tripId}/events/{eventId}',
     summary: 'Детали события',
     description:
-      'imageUrl = фото места, иначе собственное фото события, иначе null. Смена фото места не требует перезаписи события.',
+      'Возвращает собственное photo события. Для отображения клиент может предпочесть фото связанного места, не копируя его в событие.',
     access: 'Участник поездки',
     status: 200,
     responseSchema: 'EventResponse',
@@ -706,64 +656,52 @@ export const endpoints: ApiEndpoint[] = [
       data: {
         id: '40000000-0000-4000-8000-000000000001',
         tripId: '20000000-0000-4000-8000-000000000001',
-        day: '2026-11-11',
-        start: '14:35',
-        end: '15:35',
-        endDay: '2026-11-11',
         title: 'Прогулка в саду',
         placeId: '30000000-0000-4000-8000-000000000001',
-        place: 'Сады Боболи',
+        placeLabelSnapshot: '',
+        startDate: '2026-11-11',
+        startTime: '14:35',
+        endDate: '2026-11-11',
+        endTime: '15:35',
         description: 'Встретиться у входа',
-        ownPhotoMediaId: null,
-        imageUrl: '/api/v1/media/50000000-0000-4000-8000-000000000001/content',
-        imageSource: 'place',
-        placeCategory: {
-          id: '60000000-0000-4000-8000-000000000001',
-          name: 'Парк',
-        },
+        photo: '/photos/museum.jpg',
       },
     },
   },
   {
     id: 'operation24',
-    group: 'События',
+    group: '/trips',
     method: 'PATCH',
     path: '/trips/{tripId}/events/{eventId}',
     summary: 'Изменить событие',
     description:
-      'При новом start и отсутствующем end сервер ставит +1 час. Явный end сохраняет ручную длительность. placeId=null отвязывает место; собственное фото не теряется.',
+      'Обновляет переданные поля. Итоговые дата и время окончания должны быть позже начала. placeId=null отвязывает место; собственное photo сохраняется.',
     access: 'Организатор',
     status: 200,
     requestSchema: 'EventPatch',
     responseSchema: 'EventResponse',
     request: {
-      start: '16:20',
+      startDate: '16:20',
     },
     response: {
       data: {
         id: '40000000-0000-4000-8000-000000000001',
         tripId: '20000000-0000-4000-8000-000000000001',
-        day: '2026-11-11',
-        start: '16:20',
-        end: '17:20',
-        endDay: '2026-11-11',
         title: 'Прогулка в саду',
         placeId: '30000000-0000-4000-8000-000000000001',
-        place: 'Сады Боболи',
+        placeLabelSnapshot: '',
+        startDate: '2026-11-11',
+        startTime: '16:20',
+        endDate: '2026-11-11',
+        endTime: '17:20',
         description: 'Встретиться у входа',
-        ownPhotoMediaId: null,
-        imageUrl: '/api/v1/media/50000000-0000-4000-8000-000000000001/content',
-        imageSource: 'place',
-        placeCategory: {
-          id: '60000000-0000-4000-8000-000000000001',
-          name: 'Парк',
-        },
+        photo: '/photos/museum.jpg',
       },
     },
   },
   {
     id: 'operation25',
-    group: 'События',
+    group: '/trips',
     method: 'DELETE',
     path: '/trips/{tripId}/events/{eventId}',
     summary: 'Удалить событие',
@@ -773,7 +711,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation26',
-    group: 'События',
+    group: '/trips',
     method: 'PUT',
     path: '/trips/{tripId}/days/{day}/event-order',
     summary: 'Переставить события',
@@ -791,21 +729,15 @@ export const endpoints: ApiEndpoint[] = [
         {
           id: '40000000-0000-4000-8000-000000000001',
           tripId: '20000000-0000-4000-8000-000000000001',
-          day: '2026-11-11',
-          start: '14:35',
-          end: '15:35',
-          endDay: '2026-11-11',
           title: 'Прогулка в саду',
           placeId: '30000000-0000-4000-8000-000000000001',
-          place: 'Сады Боболи',
+          placeLabelSnapshot: '',
+          startDate: '2026-11-11',
+          startTime: '14:35',
+          endDate: '2026-11-11',
+          endTime: '15:35',
           description: 'Встретиться у входа',
-          ownPhotoMediaId: null,
-          imageUrl: '/api/v1/media/50000000-0000-4000-8000-000000000001/content',
-          imageSource: 'place',
-          placeCategory: {
-            id: '60000000-0000-4000-8000-000000000001',
-            name: 'Парк',
-          },
+          photo: '/photos/museum.jpg',
         },
       ],
       meta: {
@@ -815,7 +747,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation27',
-    group: 'Чек-листы',
+    group: '/checklists',
     method: 'GET',
     path: '/checklists',
     summary: 'Личные чек-листы',
@@ -857,11 +789,13 @@ export const endpoints: ApiEndpoint[] = [
       data: [
         {
           id: '60000000-0000-4000-8000-000000000001',
+          ownerId: '10000000-0000-4000-8000-000000000001',
           tripId: null,
           title: 'В дорогу',
           items: [
             {
               id: '40000000-0000-4000-8000-000000000001',
+              checklistId: '10000000-0000-4000-8000-000000000001',
               title: 'Паспорт',
               checked: false,
               position: 0,
@@ -876,7 +810,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation28',
-    group: 'Чек-листы',
+    group: '/checklists',
     method: 'POST',
     path: '/checklists',
     summary: 'Создать чек-лист',
@@ -892,11 +826,13 @@ export const endpoints: ApiEndpoint[] = [
     response: {
       data: {
         id: '60000000-0000-4000-8000-000000000001',
+        ownerId: '10000000-0000-4000-8000-000000000001',
         tripId: null,
         title: 'В дорогу',
         items: [
           {
             id: '40000000-0000-4000-8000-000000000001',
+            checklistId: '10000000-0000-4000-8000-000000000001',
             title: 'Паспорт',
             checked: false,
             position: 0,
@@ -907,7 +843,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation29',
-    group: 'Чек-листы',
+    group: '/checklists',
     method: 'GET',
     path: '/checklists/{checklistId}',
     summary: 'Получить чек-лист',
@@ -918,11 +854,13 @@ export const endpoints: ApiEndpoint[] = [
     response: {
       data: {
         id: '60000000-0000-4000-8000-000000000001',
+        ownerId: '10000000-0000-4000-8000-000000000001',
         tripId: null,
         title: 'В дорогу',
         items: [
           {
             id: '40000000-0000-4000-8000-000000000001',
+            checklistId: '10000000-0000-4000-8000-000000000001',
             title: 'Паспорт',
             checked: false,
             position: 0,
@@ -933,7 +871,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation30',
-    group: 'Чек-листы',
+    group: '/checklists',
     method: 'PATCH',
     path: '/checklists/{checklistId}',
     summary: 'Переименовать чек-лист',
@@ -948,11 +886,13 @@ export const endpoints: ApiEndpoint[] = [
     response: {
       data: {
         id: '60000000-0000-4000-8000-000000000001',
+        ownerId: '10000000-0000-4000-8000-000000000001',
         tripId: null,
         title: 'Документы',
         items: [
           {
             id: '40000000-0000-4000-8000-000000000001',
+            checklistId: '10000000-0000-4000-8000-000000000001',
             title: 'Паспорт',
             checked: false,
             position: 0,
@@ -963,7 +903,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation31',
-    group: 'Чек-листы',
+    group: '/checklists',
     method: 'DELETE',
     path: '/checklists/{checklistId}',
     summary: 'Удалить чек-лист',
@@ -973,7 +913,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation32',
-    group: 'Чек-листы',
+    group: '/checklists',
     method: 'POST',
     path: '/checklists/{checklistId}/copy',
     summary: 'Скопировать в поездку',
@@ -989,11 +929,13 @@ export const endpoints: ApiEndpoint[] = [
     response: {
       data: {
         id: '60000000-0000-4000-8000-000000000001',
+        ownerId: '10000000-0000-4000-8000-000000000001',
         tripId: '20000000-0000-4000-8000-000000000001',
         title: 'В дорогу',
         items: [
           {
             id: '40000000-0000-4000-8000-000000000001',
+            checklistId: '10000000-0000-4000-8000-000000000001',
             title: 'Паспорт',
             checked: false,
             position: 0,
@@ -1004,7 +946,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation33',
-    group: 'Чек-листы',
+    group: '/checklists',
     method: 'POST',
     path: '/checklists/{checklistId}/items',
     summary: 'Добавить пункт',
@@ -1019,6 +961,7 @@ export const endpoints: ApiEndpoint[] = [
     response: {
       data: {
         id: '40000000-0000-4000-8000-000000000001',
+        checklistId: '10000000-0000-4000-8000-000000000001',
         title: 'Паспорт',
         checked: false,
         position: 0,
@@ -1027,7 +970,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation34',
-    group: 'Чек-листы',
+    group: '/checklists',
     method: 'PATCH',
     path: '/checklists/{checklistId}/items/{itemId}',
     summary: 'Изменить или отметить пункт',
@@ -1042,6 +985,7 @@ export const endpoints: ApiEndpoint[] = [
     response: {
       data: {
         id: '40000000-0000-4000-8000-000000000001',
+        checklistId: '10000000-0000-4000-8000-000000000001',
         title: 'Паспорт',
         checked: true,
         position: 0,
@@ -1050,7 +994,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation35',
-    group: 'Чек-листы',
+    group: '/checklists',
     method: 'DELETE',
     path: '/checklists/{checklistId}/items/{itemId}',
     summary: 'Удалить пункт',
@@ -1060,7 +1004,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation36',
-    group: 'Чек-листы',
+    group: '/checklists',
     method: 'PUT',
     path: '/checklists/{checklistId}/item-order',
     summary: 'Изменить порядок пунктов',
@@ -1076,11 +1020,13 @@ export const endpoints: ApiEndpoint[] = [
     response: {
       data: {
         id: '60000000-0000-4000-8000-000000000001',
+        ownerId: '10000000-0000-4000-8000-000000000001',
         tripId: null,
         title: 'В дорогу',
         items: [
           {
             id: '40000000-0000-4000-8000-000000000001',
+            checklistId: '10000000-0000-4000-8000-000000000001',
             title: 'Паспорт',
             checked: false,
             position: 0,
@@ -1091,7 +1037,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation37',
-    group: 'Расходы',
+    group: '/trips',
     method: 'GET',
     path: '/trips/{tripId}/expenses',
     summary: 'Список расходов',
@@ -1136,7 +1082,6 @@ export const endpoints: ApiEndpoint[] = [
           tripId: '20000000-0000-4000-8000-000000000001',
           title: 'Билеты в музей',
           categoryId: '60000000-0000-4000-8000-000000000002',
-          categoryName: 'Развлечения',
           amount: '35.50',
           currency: 'RUB',
         },
@@ -1148,7 +1093,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation38',
-    group: 'Расходы',
+    group: '/trips',
     method: 'POST',
     path: '/trips/{tripId}/expenses',
     summary: 'Добавить расход',
@@ -1170,7 +1115,6 @@ export const endpoints: ApiEndpoint[] = [
         tripId: '20000000-0000-4000-8000-000000000001',
         title: 'Билеты в музей',
         categoryId: '60000000-0000-4000-8000-000000000002',
-        categoryName: 'Развлечения',
         amount: '35.50',
         currency: 'RUB',
       },
@@ -1178,7 +1122,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation39',
-    group: 'Расходы',
+    group: '/trips',
     method: 'GET',
     path: '/trips/{tripId}/expenses/summary',
     summary: 'Итоги по категориям',
@@ -1214,7 +1158,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation40',
-    group: 'Расходы',
+    group: '/trips',
     method: 'PATCH',
     path: '/trips/{tripId}/expenses/{expenseId}',
     summary: 'Изменить расход',
@@ -1232,7 +1176,6 @@ export const endpoints: ApiEndpoint[] = [
         tripId: '20000000-0000-4000-8000-000000000001',
         title: 'Билеты в музей',
         categoryId: '60000000-0000-4000-8000-000000000002',
-        categoryName: 'Развлечения',
         amount: '40.00',
         currency: 'RUB',
       },
@@ -1240,7 +1183,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation41',
-    group: 'Расходы',
+    group: '/trips',
     method: 'DELETE',
     path: '/trips/{tripId}/expenses/{expenseId}',
     summary: 'Удалить расход',
@@ -1250,7 +1193,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation42',
-    group: 'Категории',
+    group: '/categories',
     method: 'GET',
     path: '/categories',
     summary: 'Справочник категорий',
@@ -1293,9 +1236,9 @@ export const endpoints: ApiEndpoint[] = [
       data: [
         {
           id: '60000000-0000-4000-8000-000000000001',
+          ownerId: null,
           domain: 'places',
           name: 'Парк',
-          isSystem: true,
           isActive: true,
         },
       ],
@@ -1306,12 +1249,12 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation43',
-    group: 'Категории',
+    group: '/categories',
     method: 'POST',
     path: '/categories',
     summary: 'Добавить категорию',
     description:
-      'Обрезает края, схлопывает пробелы; сравнение имён без учёта регистра в пределах пользователя и домена. Дубликат с системной категорией тоже запрещён.',
+      'Создаёт пользовательскую категорию. БД сравнивает lower(btrim(name)) отдельно среди системных категорий и среди категорий владельца в каждом домене. Запрет совпадения личной категории с системной, если потребуется, реализуется отдельно в сервисе.',
     access: 'Авторизованный пользователь',
     status: 201,
     requestSchema: 'CategoryCreate',
@@ -1323,16 +1266,16 @@ export const endpoints: ApiEndpoint[] = [
     response: {
       data: {
         id: '60000000-0000-4000-8000-000000000001',
+        ownerId: '10000000-0000-4000-8000-000000000001',
         domain: 'places',
         name: 'Галерея',
-        isSystem: false,
         isActive: true,
       },
     },
   },
   {
     id: 'operation44',
-    group: 'Категории',
+    group: '/categories',
     method: 'DELETE',
     path: '/categories/{categoryId}',
     summary: 'Скрыть свою категорию',
@@ -1343,12 +1286,12 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation45',
-    group: 'Участники',
+    group: '/trips',
     method: 'GET',
     path: '/trips/{tripId}/members',
     summary: 'Участники поездки',
     description:
-      'Роли хранятся в trip_members. organizer редактирует общие данные, viewer читает. Личные чек-листы управляются отдельно.',
+      'Членство и роль хранятся в trip_members, имя, email и avatarColor берутся из users. Цвет общий для всех поездок пользователя.',
     access: 'Участник поездки',
     status: 200,
     responseSchema: 'MemberList',
@@ -1376,11 +1319,12 @@ export const endpoints: ApiEndpoint[] = [
     response: {
       data: [
         {
+          tripId: '10000000-0000-4000-8000-000000000001',
           userId: '10000000-0000-4000-8000-000000000001',
           name: 'Анна',
           email: 'anna@example.com',
+          avatarColor: '#e5ece6',
           role: 'organizer',
-          color: '#e5ece6',
         },
       ],
       meta: {
@@ -1390,7 +1334,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation46',
-    group: 'Участники',
+    group: '/trips',
     method: 'DELETE',
     path: '/trips/{tripId}/members/{userId}',
     summary: 'Удалить участника',
@@ -1401,7 +1345,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation47',
-    group: 'Приглашения',
+    group: '/trips',
     method: 'POST',
     path: '/trips/{tripId}/invitations',
     summary: 'Создать приглашение',
@@ -1419,9 +1363,11 @@ export const endpoints: ApiEndpoint[] = [
       data: {
         id: '40000000-0000-4000-8000-000000000001',
         tripId: '20000000-0000-4000-8000-000000000001',
+        createdById: '10000000-0000-4000-8000-000000000001',
         role: 'viewer',
         url: 'https://tripper.example/join/<opaque-token>',
         expiresAt: '2026-12-01T12:00:00Z',
+        revokedAt: null,
         maxUses: 10,
         useCount: 0,
       },
@@ -1429,7 +1375,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation48',
-    group: 'Приглашения',
+    group: '/trips',
     method: 'DELETE',
     path: '/trips/{tripId}/invitations/{invitationId}',
     summary: 'Отозвать приглашение',
@@ -1439,7 +1385,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation49',
-    group: 'Приглашения',
+    group: '/invitations',
     method: 'GET',
     path: '/invitations/{token}',
     summary: 'Предпросмотр приглашения',
@@ -1454,8 +1400,8 @@ export const endpoints: ApiEndpoint[] = [
         trip: {
           name: 'Флоренция',
           country: 'Италия',
-          start: '2026-11-10',
-          end: '2026-11-15',
+          startDate: '2026-11-10',
+          endDate: '2026-11-15',
         },
         role: 'viewer',
         expiresAt: '2026-12-01T12:00:00Z',
@@ -1464,7 +1410,7 @@ export const endpoints: ApiEndpoint[] = [
   },
   {
     id: 'operation50',
-    group: 'Приглашения',
+    group: '/invitations',
     method: 'POST',
     path: '/invitations/{token}/accept',
     summary: 'Присоединиться к поездке',
@@ -1476,91 +1422,124 @@ export const endpoints: ApiEndpoint[] = [
     response: {
       data: {
         id: '20000000-0000-4000-8000-000000000001',
+        createdById: '10000000-0000-4000-8000-000000000001',
         name: 'Флоренция',
         country: 'Италия',
-        start: '2026-11-10',
-        end: '2026-11-15',
-        timeZone: 'Europe/Rome',
-        status: 'upcoming',
-        archived: false,
+        startDate: '2026-11-10',
+        endDate: '2026-11-15',
         notes: 'Билеты в Уффици куплены',
-        coverMediaId: null,
-        imageUrl: null,
+        photo: '',
         role: 'viewer',
       },
     },
   },
   {
-    id: 'operation51',
-    group: 'Файлы',
-    method: 'POST',
-    path: '/media',
-    summary: 'Загрузить фото',
+    id: 'getDayCostEstimate',
+    group: '/trips',
+    method: 'GET',
+    path: '/trips/{tripId}/days/{day}/cost-estimate',
+    summary: 'Получить сохранённую стоимость дня',
     description:
-      'multipart/form-data, поле file. Сервер проверяет сигнатуру, декодируемость, размер до 1 МБ и MIME JPG/PNG/WebP; хранит объект отдельно от БД. Ошибки 413 и 415.',
-    access: 'Авторизованный пользователь',
-    status: 201,
-    requestSchema: 'MediaUpload',
-    responseSchema: 'MediaResponse',
-    request: {
-      file: '<binary image>',
-    },
+      'Проект маршрута: возвращает последний результат и вычисляемый isCurrent; при отсутствии результата — 404.',
+    access: 'Участник поездки',
+    status: 200,
+    responseSchema: 'DayCostEstimateResponse',
     response: {
       data: {
-        id: '50000000-0000-4000-8000-000000000001',
-        mimeType: 'image/jpeg',
-        byteSize: 245760,
-        width: 1200,
-        height: 800,
-        url: '/api/v1/media/50000000-0000-4000-8000-000000000001/content',
+        id: '10000000-0000-4000-8000-000000000001',
+        tripId: '20000000-0000-4000-8000-000000000001',
+        date: '2027-05-01',
+        inputHash: 'example-input-hash',
+        calculationVersion: 'v1',
+        providerModel: 'configured-model',
+        currency: 'RUB',
+        calculatedAt: '2027-01-01T10:00:00Z',
+        costs: [
+          {
+            id: '10000000-0000-4000-8000-000000000001',
+            dayCostEstimateId: '10000000-0000-4000-8000-000000000001',
+            eventId: '40000000-0000-4000-8000-000000000001',
+            amount: '1250.00',
+          },
+        ],
+        total: '1250.00',
+        isCurrent: true,
       },
     },
   },
   {
-    id: 'operation52',
-    group: 'Файлы',
-    method: 'GET',
-    path: '/media/{mediaId}/content',
-    summary: 'Открыть изображение',
+    id: 'calculateDayCostEstimate',
+    group: '/trips',
+    method: 'POST',
+    path: '/trips/{tripId}/days/{day}/cost-estimate',
+    summary: 'Рассчитать стоимость дня',
     description:
-      'Двоичный ответ. Владелец либо участник поездки, где медиа используется: проверяется ссылка через место, событие или обложку. URL сам по себе не даёт доступа.',
-    access: 'Авторизованный пользователь',
+      'Проект маршрута: берёт события из БД, рассчитывает суммы в RUB на одного человека и атомарно сохраняет day_cost_estimates и event_cost_estimates. Обновляет calculatedAt и inputHash. Советы и оценки темпа дня в этот контракт не входят.',
+    access: 'Организатор',
     status: 200,
+    responseSchema: 'DayCostEstimateResponse',
+    response: {
+      data: {
+        id: '10000000-0000-4000-8000-000000000001',
+        tripId: '20000000-0000-4000-8000-000000000001',
+        date: '2027-05-01',
+        inputHash: 'example-input-hash',
+        calculationVersion: 'v1',
+        providerModel: 'configured-model',
+        currency: 'RUB',
+        calculatedAt: '2027-01-01T10:00:00Z',
+        costs: [
+          {
+            id: '10000000-0000-4000-8000-000000000001',
+            dayCostEstimateId: '10000000-0000-4000-8000-000000000001',
+            eventId: '40000000-0000-4000-8000-000000000001',
+            amount: '1250.00',
+          },
+        ],
+        total: '1250.00',
+        isCurrent: true,
+      },
+    },
   },
   {
-    id: 'operation53',
-    group: 'Файлы',
-    method: 'DELETE',
-    path: '/media/{mediaId}',
-    summary: 'Удалить неиспользуемое фото',
+    id: 'uploadPhoto',
+    group: '/media',
+    method: 'POST',
+    path: '/media',
+    summary: 'Загрузить одну фотографию',
     description:
-      'Только владелец. Если фото ещё привязано к записи — 409; сначала замените или уберите привязку. Файлы-сироты удаляются фоновой задачей после периода ожидания.',
-    access: 'Владелец файла',
-    status: 204,
+      'Целевой контракт загрузки одной фотографии: multipart/form-data с полем file. При успешном выполнении — HTTP 201 и строка photo для сохранения в поездке, месте или событии. Таблица медиа не используется; ID, размер, MIME-тип и разрешение в ответе не возвращаются. Текущий POST /media уже отвечает 201, но пока возвращает строку-заглушку и не загружает файл.',
+    access: 'Авторизованный пользователь',
+    status: 201,
+    requestContentType: 'multipart/form-data',
+    requestSchema: 'PhotoUpload',
+    responseSchema: 'PhotoUploadResponse',
+    request: { file: '<binary image>' },
+    response: { data: { photo: '/photos/museum.jpg' } },
   },
 ]
 
 export const tables: OrmTable[] = [
   {
     name: 'users',
-    model: 'User',
-    description: 'Аккаунт и настройки профиля',
+    model: 'UsersEntity',
+    description: 'Пользователи и цвет аватара',
     fields: [
       {
         name: 'id',
         type: 'uuid',
-        constraint: 'PRIMARY KEY',
-        description: 'UUID назначает сервер',
+        constraint: 'NOT NULL DEFAULT uuid_generate_v4()',
+        description: 'UUID, генерируется PostgreSQL',
       },
       {
         name: 'name',
-        type: 'varchar(160)',
+        type: 'character varying(160)',
         constraint: 'NOT NULL',
-        description: 'Имя профиля',
+        description: 'Название или имя',
       },
       {
         name: 'email',
-        type: 'varchar(254)',
+        type: 'character varying(254)',
         constraint: 'NOT NULL',
         description: 'Нормализованная почта',
       },
@@ -1568,269 +1547,170 @@ export const tables: OrmTable[] = [
         name: 'password_hash',
         type: 'text',
         constraint: 'NOT NULL',
-        description: 'Только серверный хеш пароля',
+        description: 'Хеш пароля; select:false, в API не выдаётся',
       },
       {
-        name: 'notifications',
-        type: 'boolean',
-        constraint: 'NOT NULL DEFAULT true',
-        description: 'Настройка уведомлений',
-      },
-      {
-        name: 'created_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Время создания',
-      },
-      {
-        name: 'updated_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Обновляется ORM при каждой записи',
+        name: 'avatar_color',
+        type: 'character varying(7)',
+        constraint: "NOT NULL DEFAULT '#376B59'",
+        description: 'Цвет аватара в формате #RRGGBB, общий для всех поездок',
       },
     ],
-    rules: ['Пароль и его хеш не попадают в DTO. Нормализация email выполняется до записи.'],
-    source: 'Profile; LoginPage; RegistrationPage; password.ts',
-    constraints: [],
-    indexes: ['CREATE UNIQUE INDEX users_email_unique ON users (lower(email));'],
+    constraints: [
+      'PRIMARY KEY (id)',
+      'CONSTRAINT "users_avatar_color_format" CHECK ("avatar_color" ~ \'^#[0-9A-Fa-f]{6}$\')',
+      'CONSTRAINT "users_email_normalized" CHECK ("email" = lower(btrim("email")))',
+    ],
+    indexes: ['CREATE UNIQUE INDEX users_email_unique ON users (email);'],
+    rules: [
+      'Перед сохранением Entity нормализует email через trim().toLowerCase(). CHECK запрещает ненормализованную почту; UNIQUE исключает дубликаты.',
+    ],
+    source: 'api/src/users/entities/users.entity.ts',
   },
   {
     name: 'sessions',
-    model: 'Session',
-    description: 'Серверные сессии вместо локального session=true',
+    model: 'SessionsEntity',
+    description: 'Серверные сессии',
     fields: [
       {
         name: 'id',
         type: 'uuid',
-        constraint: 'PRIMARY KEY',
-        description: 'UUID назначает сервер',
+        constraint: 'NOT NULL DEFAULT uuid_generate_v4()',
+        description: 'UUID, генерируется PostgreSQL',
       },
       {
         name: 'user_id',
         type: 'uuid',
-        constraint: 'NOT NULL REFERENCES users(id) ON DELETE CASCADE',
-        description: 'Владелец сессии',
+        constraint: 'NOT NULL',
+        description: 'Пользователь',
       },
       {
         name: 'token_hash',
-        type: 'char(64)',
-        constraint: 'NOT NULL UNIQUE',
-        description: 'Хеш случайного токена из cookie',
+        type: 'character varying(64)',
+        constraint: 'NOT NULL',
+        description: 'Хеш секретного токена; не выдаётся клиенту',
       },
       {
         name: 'expires_at',
-        type: 'timestamptz',
+        type: 'TIMESTAMP WITH TIME ZONE',
         constraint: 'NOT NULL',
         description: 'Срок действия',
       },
       {
         name: 'revoked_at',
-        type: 'timestamptz',
+        type: 'TIMESTAMP WITH TIME ZONE',
         constraint: '',
-        description: 'NULL для активной сессии',
-      },
-      {
-        name: 'created_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Время создания',
-      },
-      {
-        name: 'updated_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Обновляется ORM при каждой записи',
+        description: 'Дата отзыва; NULL для неотозванной записи',
       },
     ],
-    rules: [
-      'Cookie: HttpOnly, Secure, SameSite=Lax. Просроченные и отозванные сессии не дают доступ.',
+    constraints: [
+      'PRIMARY KEY (id)',
+      'CONSTRAINT "UQ_abaa9e068cdd390bc5210f79884" UNIQUE (token_hash)',
+      'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE',
     ],
-    source: 'travel.state.ts: session',
-    constraints: [],
-    indexes: ['CREATE INDEX sessions_user_id_idx ON sessions (user_id);'],
-  },
-  {
-    name: 'media',
-    model: 'Media',
-    description: 'Метаданные самостоятельно загруженных изображений',
-    fields: [
-      {
-        name: 'id',
-        type: 'uuid',
-        constraint: 'PRIMARY KEY',
-        description: 'UUID назначает сервер',
-      },
-      {
-        name: 'owner_id',
-        type: 'uuid',
-        constraint: 'NOT NULL REFERENCES users(id) ON DELETE CASCADE',
-        description: 'Владелец файла',
-      },
-      {
-        name: 'object_key',
-        type: 'varchar(512)',
-        constraint: 'NOT NULL UNIQUE',
-        description: 'Путь в объектном хранилище',
-      },
-      {
-        name: 'mime_type',
-        type: 'varchar(32)',
-        constraint: "NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp'))",
-        description: 'Разрешённый формат',
-      },
-      {
-        name: 'byte_size',
-        type: 'integer',
-        constraint: 'NOT NULL CHECK (byte_size > 0 AND byte_size <= 1048576)',
-        description: 'Размер до 1 МБ',
-      },
-      {
-        name: 'width',
-        type: 'integer',
-        constraint: 'NOT NULL CHECK (width > 0)',
-        description: 'Ширина в пикселях',
-      },
-      {
-        name: 'height',
-        type: 'integer',
-        constraint: 'NOT NULL CHECK (height > 0)',
-        description: 'Высота в пикселях',
-      },
-      {
-        name: 'created_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Время создания',
-      },
-      {
-        name: 'updated_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Обновляется ORM при каждой записи',
-      },
-    ],
-    rules: ['Бинарный файл и base64 не хранятся в таблице. URL выдаёт API после проверки доступа.'],
-    source: 'PhotoUpload.vue; uploadPhoto',
-    constraints: [],
-    indexes: ['CREATE INDEX media_owner_id_idx ON media (owner_id);'],
+    indexes: ['CREATE INDEX sessions_user_idx ON sessions (user_id);'],
+    rules: ['Токен хранится только в виде хеша; проверка срока и отзыва выполняется сервисом.'],
+    source: 'api/src/sessions/entities/session.entity.ts',
   },
   {
     name: 'categories',
-    model: 'Category',
-    description: 'Системные и личные категории мест / расходов',
+    model: 'CategoriesEntity',
+    description: 'Системные и пользовательские категории мест и расходов',
     fields: [
       {
         name: 'id',
         type: 'uuid',
-        constraint: 'PRIMARY KEY',
-        description: 'UUID назначает сервер',
+        constraint: 'NOT NULL DEFAULT uuid_generate_v4()',
+        description: 'UUID, генерируется PostgreSQL',
       },
       {
         name: 'owner_id',
         type: 'uuid',
-        constraint: 'REFERENCES users(id) ON DELETE CASCADE',
-        description: 'NULL — системная категория',
+        constraint: '',
+        description: 'Владелец; NULL для системных категорий',
       },
       {
         name: 'domain',
-        type: 'varchar(16)',
-        constraint: "NOT NULL CHECK (domain IN ('places', 'expenses'))",
-        description: 'У событий собственного домена нет',
+        type: 'character varying(16)',
+        constraint: 'NOT NULL',
+        description: 'places или expenses',
       },
       {
         name: 'name',
-        type: 'varchar(80)',
+        type: 'character varying(80)',
         constraint: 'NOT NULL',
-        description: 'Нормализованное название',
+        description: 'Название или имя',
+      },
+      {
+        name: 'normalized_name',
+        type: 'text',
+        constraint: 'NOT NULL GENERATED ALWAYS AS (lower(btrim("name"))) STORED',
+        description: 'Генерируемое lower(btrim(name)); select:false',
       },
       {
         name: 'is_active',
         type: 'boolean',
         constraint: 'NOT NULL DEFAULT true',
-        description: 'Soft delete для пользовательских категорий',
+        description: 'Доступность категории для выбора',
       },
-      {
-        name: 'created_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Время создания',
-      },
-      {
-        name: 'updated_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Обновляется ORM при каждой записи',
-      },
+    ],
+    constraints: [
+      'PRIMARY KEY (id)',
+      'CONSTRAINT "categories_id_domain_unique" UNIQUE (id, domain)',
+      'CONSTRAINT "categories_name_not_empty" CHECK (length(btrim("name")) > 0)',
+      'CONSTRAINT "categories_domain" CHECK ("domain" IN (\'places\', \'expenses\'))',
+      'FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE RESTRICT',
+    ],
+    indexes: [
+      'CREATE UNIQUE INDEX categories_owner_unique ON categories (owner_id, domain, normalized_name) WHERE "owner_id" IS NOT NULL;',
+      'CREATE UNIQUE INDEX categories_system_unique ON categories (domain, normalized_name) WHERE "owner_id" IS NULL;',
     ],
     rules: [
-      'Удаление только логическое; связанные записи продолжают показывать категорию.',
-      'Совпадение личного имени с системным проверяется сервисом в транзакции.',
+      'Уникальность без учёта регистра и краевых пробелов отдельно для системных категорий и каждого владельца.',
+      'normalized_name — техническая колонка, клиент её не передаёт.',
     ],
-    source: 'categories.data.ts; category.types.ts',
-    constraints: [],
-    indexes: [
-      'CREATE UNIQUE INDEX categories_system_unique ON categories (domain, lower(name)) WHERE owner_id IS NULL;',
-      'CREATE UNIQUE INDEX categories_owner_unique ON categories (owner_id, domain, lower(name)) WHERE owner_id IS NOT NULL;',
-    ],
+    source: 'api/src/categories/entities/category.entity.ts',
   },
   {
     name: 'trips',
-    model: 'Trip',
-    description: 'Поездки, даты, архив и общая информация',
+    model: 'TripsEntity',
+    description: 'Поездки; состояние и архив вычисляются на клиенте по датам',
     fields: [
       {
         name: 'id',
         type: 'uuid',
-        constraint: 'PRIMARY KEY',
-        description: 'UUID назначает сервер',
+        constraint: 'NOT NULL DEFAULT uuid_generate_v4()',
+        description: 'UUID, генерируется PostgreSQL',
       },
       {
-        name: 'created_by',
+        name: 'created_by_id',
         type: 'uuid',
-        constraint: 'NOT NULL REFERENCES users(id) ON DELETE RESTRICT',
-        description: 'Создатель поездки',
+        constraint: 'NOT NULL',
+        description: 'Создатель',
       },
       {
         name: 'name',
-        type: 'varchar(160)',
+        type: 'character varying(160)',
         constraint: 'NOT NULL',
-        description: 'Название',
+        description: 'Название или имя',
       },
       {
         name: 'country',
-        type: 'varchar(160)',
-        constraint: "NOT NULL DEFAULT ''",
+        type: 'character varying(160)',
+        constraint: 'NOT NULL',
         description: 'Страна или регион',
       },
       {
         name: 'start_date',
         type: 'date',
         constraint: 'NOT NULL',
-        description: 'Дата начала',
+        description: 'Календарная дата начала',
       },
       {
         name: 'end_date',
         type: 'date',
         constraint: 'NOT NULL',
-        description: 'Дата окончания включительно',
-      },
-      {
-        name: 'time_zone',
-        type: 'varchar(64)',
-        constraint: 'NOT NULL',
-        description: 'IANA-зона для локальных дат событий',
-      },
-      {
-        name: 'status',
-        type: 'varchar(16)',
-        constraint: "NOT NULL DEFAULT 'upcoming' CHECK (status IN ('upcoming', 'active'))",
-        description: 'Статус',
-      },
-      {
-        name: 'archived',
-        type: 'boolean',
-        constraint: 'NOT NULL DEFAULT false',
-        description: 'Архив отдельно от статуса',
+        description: 'Календарная дата окончания',
       },
       {
         name: 'notes',
@@ -1839,246 +1719,114 @@ export const tables: OrmTable[] = [
         description: 'Заметки поездки',
       },
       {
-        name: 'cover_media_id',
-        type: 'uuid',
-        constraint: 'REFERENCES media(id) ON DELETE SET NULL',
-        description: 'Загруженная обложка или NULL',
-      },
-      {
-        name: 'created_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Время создания',
-      },
-      {
-        name: 'updated_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Обновляется ORM при каждой записи',
+        name: 'photo',
+        type: 'text',
+        constraint: "NOT NULL DEFAULT ''",
+        description: 'Одна фотография: URL или путь; пустая строка — без фотографии',
       },
     ],
+    constraints: [
+      'PRIMARY KEY (id)',
+      'CONSTRAINT "trips_date_range" CHECK ("end_date" >= "start_date")',
+      'FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE RESTRICT',
+    ],
+    indexes: [],
     rules: [
-      'Роль текущего пользователя — из trip_members, а не колонка trips.role.',
-      'time_zone — новое серверное поле; валидируется по IANA. Изменение зоны при существующих событиях возвращает 409; перенос между зонами пока не входит в контракт.',
+      'status, archived и timeZone не хранятся и не входят в DTO. До startDate поездка предстоящая; от startDate до endDate включительно — активная; после endDate — архив.',
+      'У поездки одна фотография в photo.',
     ],
-    source: 'Trip; TripForm.vue',
-    constraints: ['CHECK (end_date >= start_date AND end_date - start_date <= 365)'],
-    indexes: ['CREATE INDEX trips_dates_idx ON trips (archived, start_date, id);'],
+    source: 'api/src/trips/entities/trips.entity.ts',
   },
   {
     name: 'trip_members',
-    model: 'TripMember',
-    description: 'Участники и роли поездок',
+    model: 'TripMembersEntity',
+    description: 'Участники поездок и роли',
     fields: [
       {
         name: 'trip_id',
         type: 'uuid',
-        constraint: 'NOT NULL REFERENCES trips(id) ON DELETE CASCADE',
-        description: 'Поездка',
+        constraint: 'NOT NULL',
+        description: 'Поездка; NULL допустим только у личного чек-листа',
       },
       {
         name: 'user_id',
         type: 'uuid',
-        constraint: 'NOT NULL REFERENCES users(id) ON DELETE CASCADE',
+        constraint: 'NOT NULL',
         description: 'Пользователь',
       },
       {
         name: 'role',
-        type: 'varchar(16)',
-        constraint: "NOT NULL CHECK (role IN ('organizer', 'viewer'))",
-        description: 'Права участника',
-      },
-      {
-        name: 'color',
-        type: 'varchar(7)',
-        constraint: '',
-        description: 'Цвет аватара, необязателен',
-      },
-      {
-        name: 'created_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Время создания',
-      },
-      {
-        name: 'updated_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Обновляется ORM при каждой записи',
+        type: 'character varying(16)',
+        constraint: 'NOT NULL',
+        description: 'organizer или viewer',
       },
     ],
-    rules: [
-      'Создатель добавляется организатором в транзакции создания поездки.',
-      'Сервис запрещает удалять последнего организатора. name/email читаются из users, не дублируются.',
+    constraints: [
+      'PRIMARY KEY (trip_id, user_id)',
+      'CONSTRAINT "trip_members_role" CHECK ("role" IN (\'organizer\', \'viewer\'))',
+      'FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE',
+      'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE',
     ],
-    source: 'Participant; Trip.role',
-    constraints: ['PRIMARY KEY (trip_id, user_id)'],
     indexes: ['CREATE INDEX trip_members_user_idx ON trip_members (user_id, trip_id);'],
+    rules: [
+      'Имя, email и avatarColor читаются из users.',
+      'Создание членства организатора и запрет удаления последнего организатора требуют сервисной логики.',
+    ],
+    source: 'api/src/trips/entities/trip-member.entity.ts',
   },
   {
     name: 'places',
-    model: 'Place',
-    description: 'Личная библиотека мест, общая через связи поездок',
+    model: 'PlacesEntity',
+    description: 'Личная библиотека мест',
     fields: [
       {
         name: 'id',
         type: 'uuid',
-        constraint: 'PRIMARY KEY',
-        description: 'UUID назначает сервер',
+        constraint: 'NOT NULL DEFAULT uuid_generate_v4()',
+        description: 'UUID, генерируется PostgreSQL',
       },
       {
         name: 'owner_id',
         type: 'uuid',
-        constraint: 'NOT NULL REFERENCES users(id) ON DELETE CASCADE',
-        description: 'Владелец места',
+        constraint: 'NOT NULL',
+        description: 'Владелец; NULL для системных категорий',
       },
       {
         name: 'name',
-        type: 'varchar(160)',
+        type: 'character varying(160)',
         constraint: 'NOT NULL',
-        description: 'Название, не уникально',
+        description: 'Название или имя',
       },
       {
         name: 'category_id',
         type: 'uuid',
-        constraint: 'REFERENCES categories(id) ON DELETE RESTRICT',
-        description: 'Только домен places',
+        constraint: '',
+        description: 'Категория соответствующего домена',
+      },
+      {
+        name: 'category_domain',
+        type: 'character varying(16)',
+        constraint: "NOT NULL DEFAULT 'places'",
+        description:
+          'Внутренний фиксированный домен категории; select:false, проверяется составным FK',
       },
       {
         name: 'address',
-        type: 'varchar(500)',
+        type: 'character varying(500)',
         constraint: "NOT NULL DEFAULT ''",
-        description: 'Улица и дом; текст может быть введён вручную',
+        description: 'Адрес',
       },
       {
         name: 'latitude',
         type: 'numeric(9,6)',
-        constraint: 'CHECK (latitude BETWEEN -90 AND 90)',
-        description: 'Широта или NULL',
+        constraint: '',
+        description: 'Широта; numeric читается строкой',
       },
       {
         name: 'longitude',
         type: 'numeric(10,6)',
-        constraint: 'CHECK (longitude BETWEEN -180 AND 180)',
-        description: 'Долгота или NULL',
-      },
-      {
-        name: 'photo_media_id',
-        type: 'uuid',
-        constraint: 'REFERENCES media(id) ON DELETE SET NULL',
-        description: 'Самостоятельно загруженное фото',
-      },
-      {
-        name: 'description',
-        type: 'text',
-        constraint: "NOT NULL DEFAULT ''",
-        description: 'Заметки',
-      },
-      {
-        name: 'created_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Время создания',
-      },
-      {
-        name: 'updated_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Обновляется ORM при каждой записи',
-      },
-    ],
-    rules: [
-      'Координаты либо обе заданы, либо обе NULL.',
-      'Только владелец редактирует место; участники связанных поездок могут читать его.',
-    ],
-    source: 'Place; PlacesPage.vue',
-    constraints: ['CHECK ((latitude IS NULL) = (longitude IS NULL))'],
-    indexes: ['CREATE INDEX places_owner_category_idx ON places (owner_id, category_id);'],
-  },
-  {
-    name: 'trip_places',
-    model: 'TripPlace',
-    description: 'Связь поездок и мест many-to-many',
-    fields: [
-      {
-        name: 'trip_id',
-        type: 'uuid',
-        constraint: 'NOT NULL REFERENCES trips(id) ON DELETE CASCADE',
-        description: 'Поездка',
-      },
-      {
-        name: 'place_id',
-        type: 'uuid',
-        constraint: 'NOT NULL REFERENCES places(id) ON DELETE CASCADE',
-        description: 'Место',
-      },
-      {
-        name: 'created_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Время создания',
-      },
-      {
-        name: 'updated_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Обновляется ORM при каждой записи',
-      },
-    ],
-    rules: [
-      'Удаление поездки не удаляет место. Повторное прикрепление не создаёт дубль.',
-      'Сервис не разрешает отвязать место, пока на него ссылается событие этой поездки.',
-    ],
-    source: 'TripPlace; addPlaceToTrip',
-    constraints: ['PRIMARY KEY (trip_id, place_id)'],
-    indexes: ['CREATE INDEX trip_places_place_idx ON trip_places (place_id);'],
-  },
-  {
-    name: 'events',
-    model: 'PlanEvent',
-    description: 'События расписания без собственной категории',
-    fields: [
-      {
-        name: 'id',
-        type: 'uuid',
-        constraint: 'PRIMARY KEY',
-        description: 'UUID назначает сервер',
-      },
-      {
-        name: 'trip_id',
-        type: 'uuid',
-        constraint: 'NOT NULL REFERENCES trips(id) ON DELETE CASCADE',
-        description: 'Поездка',
-      },
-      {
-        name: 'place_id',
-        type: 'uuid',
-        constraint: 'REFERENCES places(id) ON DELETE SET NULL',
-        description: 'Прикреплённое место или NULL',
-      },
-      {
-        name: 'place_label_snapshot',
-        type: 'varchar(500)',
         constraint: '',
-        description: 'Подпись для старых записей и удалённых мест',
-      },
-      {
-        name: 'title',
-        type: 'varchar(160)',
-        constraint: 'NOT NULL',
-        description: 'Название события',
-      },
-      {
-        name: 'starts_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL',
-        description: 'Начало, хранится как момент времени',
-      },
-      {
-        name: 'ends_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL',
-        description: 'Окончание, включая следующий день',
+        description: 'Долгота; numeric читается строкой',
       },
       {
         name: 'description',
@@ -2087,108 +1835,211 @@ export const tables: OrmTable[] = [
         description: 'Описание',
       },
       {
-        name: 'own_photo_media_id',
-        type: 'uuid',
-        constraint: 'REFERENCES media(id) ON DELETE SET NULL',
-        description: 'Собственное фото на случай отсутствия фото места',
-      },
-      {
-        name: 'created_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Время создания',
-      },
-      {
-        name: 'updated_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Обновляется ORM при каждой записи',
+        name: 'photo',
+        type: 'text',
+        constraint: "NOT NULL DEFAULT ''",
+        description: 'Одна фотография: URL или путь; пустая строка — без фотографии',
       },
     ],
+    constraints: [
+      'PRIMARY KEY (id)',
+      'CONSTRAINT "places_coordinates_pair" CHECK (("latitude" IS NULL) = ("longitude" IS NULL))',
+      'CONSTRAINT "places_longitude_range" CHECK ("longitude" BETWEEN -180 AND 180)',
+      'CONSTRAINT "places_latitude_range" CHECK ("latitude" BETWEEN -90 AND 90)',
+      'CONSTRAINT "places_category_domain" CHECK ("category_domain" = \'places\')',
+      'FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE',
+      'FOREIGN KEY (category_id, category_domain) REFERENCES categories(id, domain) ON DELETE RESTRICT',
+    ],
+    indexes: ['CREATE INDEX places_owner_category_idx ON places (owner_id, category_id);'],
     rules: [
-      'day/start/end/endDay вычисляются в time_zone поездки; ends_at > starts_at.',
-      'В DTO imageUrl берётся из места, затем из own_photo_media_id. Категория — только из места.',
-      'Сервис гарантирует членство места в trip_places. Перестановка меняет временные слоты транзакционно.',
+      'Координаты либо обе NULL, либо обе заполнены.',
+      'Категория проверяется составным внешним ключом (category_id, category_domain). Физическое удаление используемой категории запрещено.',
     ],
-    source: 'PlanEvent; EventForm.vue; moveEvent',
-    constraints: ['CHECK (ends_at > starts_at)'],
-    indexes: [
-      'CREATE INDEX events_trip_time_idx ON events (trip_id, starts_at, id);',
-      'CREATE INDEX events_place_id_idx ON events (place_id);',
-    ],
+    source: 'api/src/places/entities/place.entity.ts',
   },
   {
-    name: 'checklists',
-    model: 'Checklist',
-    description: 'Личные списки и их независимые копии в поездке',
+    name: 'trip_places',
+    model: 'TripsPlacesEntity',
+    description: 'Прикрепление мест к поездкам',
+    fields: [
+      {
+        name: 'trip_id',
+        type: 'uuid',
+        constraint: 'NOT NULL',
+        description: 'Поездка; NULL допустим только у личного чек-листа',
+      },
+      {
+        name: 'place_id',
+        type: 'uuid',
+        constraint: 'NOT NULL',
+        description: 'Связанное место',
+      },
+    ],
+    constraints: [
+      'PRIMARY KEY (trip_id, place_id)',
+      'FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE',
+      'FOREIGN KEY (place_id) REFERENCES places(id) ON DELETE CASCADE',
+    ],
+    indexes: ['CREATE INDEX trip_places_place_idx ON trip_places (place_id);'],
+    rules: [],
+    source: 'api/src/places/entities/trip-place.entity.ts',
+  },
+  {
+    name: 'plan_events',
+    model: 'PlanEventsEntity',
+    description: 'События с календарными датами и временем без часового пояса',
     fields: [
       {
         name: 'id',
         type: 'uuid',
-        constraint: 'PRIMARY KEY',
-        description: 'UUID назначает сервер',
-      },
-      {
-        name: 'owner_id',
-        type: 'uuid',
-        constraint: 'NOT NULL REFERENCES users(id) ON DELETE CASCADE',
-        description: 'Владелец личного списка',
+        constraint: 'NOT NULL DEFAULT uuid_generate_v4()',
+        description: 'UUID, генерируется PostgreSQL',
       },
       {
         name: 'trip_id',
         type: 'uuid',
-        constraint: 'REFERENCES trips(id) ON DELETE SET NULL',
-        description: 'NULL — общая библиотека',
+        constraint: 'NOT NULL',
+        description: 'Поездка; NULL допустим только у личного чек-листа',
+      },
+      {
+        name: 'place_id',
+        type: 'uuid',
+        constraint: '',
+        description: 'Связанное место',
+      },
+      {
+        name: 'place_label_snapshot',
+        type: 'character varying(500)',
+        constraint: '',
+        description: 'Текстовая подпись места, сохраняемая независимо от связи',
       },
       {
         name: 'title',
-        type: 'varchar(160)',
+        type: 'character varying(160)',
         constraint: 'NOT NULL',
-        description: 'Название',
+        description: 'Название записи',
       },
       {
-        name: 'created_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Время создания',
+        name: 'start_date',
+        type: 'date',
+        constraint: 'NOT NULL',
+        description: 'Календарная дата начала',
       },
       {
-        name: 'updated_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Обновляется ORM при каждой записи',
+        name: 'start_time',
+        type: 'TIME',
+        constraint: 'NOT NULL',
+        description: 'Время начала без часового пояса',
       },
+      {
+        name: 'end_date',
+        type: 'date',
+        constraint: 'NOT NULL',
+        description: 'Календарная дата окончания',
+      },
+      {
+        name: 'end_time',
+        type: 'TIME',
+        constraint: 'NOT NULL',
+        description: 'Время окончания без часового пояса',
+      },
+      {
+        name: 'description',
+        type: 'text',
+        constraint: "NOT NULL DEFAULT ''",
+        description: 'Описание',
+      },
+      {
+        name: 'photo',
+        type: 'text',
+        constraint: "NOT NULL DEFAULT ''",
+        description: 'Одна фотография: URL или путь; пустая строка — без фотографии',
+      },
+    ],
+    constraints: [
+      'PRIMARY KEY (id)',
+      'CONSTRAINT "plan_events_time_range" CHECK (("end_date" + "end_time") > ("start_date" + "start_time"))',
+      'FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE',
+      'FOREIGN KEY (place_id) REFERENCES places(id) ON DELETE SET NULL',
+    ],
+    indexes: [
+      'CREATE INDEX plan_events_place_idx ON plan_events (place_id);',
+      'CREATE INDEX plan_events_trip_time_idx ON plan_events (trip_id, start_date, start_time, id);',
     ],
     rules: [
-      'Личный список не открывается другим участникам. Копия получает новый ID и сброшенные отметки.',
-      'После удаления поездки список остаётся в личной библиотеке.',
+      'Дата и время не преобразуются по часовому поясу устройства. Окончание строго позже начала.',
+      'Удаление места обнуляет place_id, но сохраняет событие и его собственное photo.',
+      'Проверка диапазона поездки, доступа и прикрепления места к поездке требует сервисной логики.',
     ],
-    source: 'Checklist; copyChecklistToTrip',
-    constraints: [],
-    indexes: ['CREATE INDEX checklists_owner_trip_idx ON checklists (owner_id, trip_id);'],
+    source: 'api/src/trips/entities/plan-event.entity.ts',
   },
   {
-    name: 'checklist_items',
-    model: 'ChecklistItem',
-    description: 'Пункты, отметки и порядок внутри списка',
+    name: 'checklists',
+    model: 'ChecklistEntity',
+    description: 'Личные чек-листы и списки поездок',
     fields: [
       {
         name: 'id',
         type: 'uuid',
-        constraint: 'PRIMARY KEY',
-        description: 'UUID назначает сервер',
+        constraint: 'NOT NULL DEFAULT uuid_generate_v4()',
+        description: 'UUID, генерируется PostgreSQL',
+      },
+      {
+        name: 'owner_id',
+        type: 'uuid',
+        constraint: 'NOT NULL',
+        description: 'Владелец; NULL для системных категорий',
+      },
+      {
+        name: 'trip_id',
+        type: 'uuid',
+        constraint: '',
+        description: 'Поездка; NULL допустим только у личного чек-листа',
+      },
+      {
+        name: 'title',
+        type: 'character varying(160)',
+        constraint: 'NOT NULL',
+        description: 'Название записи',
+      },
+    ],
+    constraints: [
+      'PRIMARY KEY (id)',
+      'FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE',
+      'FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE',
+    ],
+    indexes: [
+      'CREATE INDEX checklists_trip_idx ON checklists (trip_id);',
+      'CREATE INDEX checklists_owner_trip_idx ON checklists (owner_id, trip_id);',
+    ],
+    rules: [
+      'trip_id = NULL — личный список.',
+      'Текущая Entity удаляет списки поездки каскадно при удалении поездки; личные списки остаются.',
+    ],
+    source: 'api/src/checklists/entities/checklist.entity.ts',
+  },
+  {
+    name: 'checklist_items',
+    model: 'ChecklistItemsEntity',
+    description: 'Пункты чек-листов с порядком и отметками',
+    fields: [
+      {
+        name: 'id',
+        type: 'uuid',
+        constraint: 'NOT NULL DEFAULT uuid_generate_v4()',
+        description: 'UUID, генерируется PostgreSQL',
       },
       {
         name: 'checklist_id',
         type: 'uuid',
-        constraint: 'NOT NULL REFERENCES checklists(id) ON DELETE CASCADE',
-        description: 'Родительский список',
+        constraint: 'NOT NULL',
+        description: 'Родительский чек-лист',
       },
       {
         name: 'title',
-        type: 'varchar(160)',
+        type: 'character varying(160)',
         constraint: 'NOT NULL',
-        description: 'Текст пункта',
+        description: 'Название записи',
       },
       {
         name: 'checked',
@@ -2199,166 +2050,286 @@ export const tables: OrmTable[] = [
       {
         name: 'position',
         type: 'integer',
-        constraint: 'NOT NULL CHECK (position >= 0)',
-        description: 'Позиция при перетаскивании',
-      },
-      {
-        name: 'created_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Время создания',
-      },
-      {
-        name: 'updated_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Обновляется ORM при каждой записи',
+        constraint: 'NOT NULL',
+        description: 'Порядок пункта, начиная с нуля',
       },
     ],
-    rules: ['Уникальность позиции отложена до конца транзакции для атомарной перестановки.'],
-    source: 'ChecklistItem; ChecklistsPage.vue',
-    constraints: ['UNIQUE (checklist_id, position) DEFERRABLE INITIALLY DEFERRED'],
+    constraints: [
+      'PRIMARY KEY (id)',
+      'CONSTRAINT "checklist_items_position_unique" UNIQUE (checklist_id, position) DEFERRABLE INITIALLY DEFERRED',
+      'CONSTRAINT "checklist_items_position_nonnegative" CHECK ("position" >= 0)',
+      'FOREIGN KEY (checklist_id) REFERENCES checklists(id) ON DELETE CASCADE',
+    ],
     indexes: [],
+    rules: ['Уникальность позиции отложена до конца транзакции для перестановки.'],
+    source: 'api/src/checklists/entities/checklist-item.entity.ts',
   },
   {
     name: 'expenses',
-    model: 'Expense',
-    description: 'Общие расходы поездки с точными суммами',
+    model: 'ExpensesEntity',
+    description: 'Фактические расходы поездки в рублях',
     fields: [
       {
         name: 'id',
         type: 'uuid',
-        constraint: 'PRIMARY KEY',
-        description: 'UUID назначает сервер',
+        constraint: 'NOT NULL DEFAULT uuid_generate_v4()',
+        description: 'UUID, генерируется PostgreSQL',
       },
       {
         name: 'trip_id',
         type: 'uuid',
-        constraint: 'NOT NULL REFERENCES trips(id) ON DELETE CASCADE',
-        description: 'Поездка',
+        constraint: 'NOT NULL',
+        description: 'Поездка; NULL допустим только у личного чек-листа',
       },
       {
         name: 'category_id',
         type: 'uuid',
-        constraint: 'REFERENCES categories(id) ON DELETE RESTRICT',
-        description: 'Только домен expenses',
+        constraint: '',
+        description: 'Категория соответствующего домена',
+      },
+      {
+        name: 'category_domain',
+        type: 'character varying(16)',
+        constraint: "NOT NULL DEFAULT 'expenses'",
+        description:
+          'Внутренний фиксированный домен категории; select:false, проверяется составным FK',
       },
       {
         name: 'title',
-        type: 'varchar(160)',
+        type: 'character varying(160)',
         constraint: 'NOT NULL',
-        description: 'Название расхода',
+        description: 'Название записи',
       },
       {
         name: 'amount',
         type: 'numeric(14,2)',
-        constraint: 'NOT NULL CHECK (amount > 0)',
-        description: 'Точное десятичное значение',
+        constraint: 'NOT NULL',
+        description: 'Точная десятичная сумма; в API строка',
       },
       {
         name: 'currency',
-        type: 'char(3)',
-        constraint: "NOT NULL DEFAULT 'RUB' CHECK (currency = 'RUB')",
-        description: 'Текущий интерфейс работает в рублях',
-      },
-      {
-        name: 'created_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Время создания',
-      },
-      {
-        name: 'updated_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Обновляется ORM при каждой записи',
+        type: 'character(3)',
+        constraint: "NOT NULL DEFAULT 'RUB'",
+        description: 'Только RUB',
       },
     ],
-    rules: [
-      'API отдаёт amount строкой. На клиенте нужен адаптер к текущему полю amount:number.',
-      'Удаление пользовательской категории скрывает её из выбора, сохраняя связь расхода.',
+    constraints: [
+      'PRIMARY KEY (id)',
+      'CONSTRAINT "expenses_rub" CHECK ("currency" = \'RUB\')',
+      'CONSTRAINT "expenses_positive_amount" CHECK ("amount" > 0)',
+      'CONSTRAINT "expenses_category_domain" CHECK ("category_domain" = \'expenses\')',
+      'FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE',
+      'FOREIGN KEY (category_id, category_domain) REFERENCES categories(id, domain) ON DELETE RESTRICT',
     ],
-    source: 'Expense; ExpensesPage.vue',
-    constraints: [],
     indexes: ['CREATE INDEX expenses_trip_category_idx ON expenses (trip_id, category_id);'],
+    rules: [
+      'Категория только expenses, обеспечивается составным FK.',
+      'amount читается строкой, отдельные реальные расходы не создаются из расчётов ИИ автоматически.',
+    ],
+    source: 'api/src/trips/entities/expense.entity.ts',
   },
   {
     name: 'invitations',
-    model: 'Invitation',
-    description: 'Отзываемые приглашения на просмотр',
+    model: 'InvitationsEntity',
+    description: 'Приглашения на просмотр',
     fields: [
       {
         name: 'id',
         type: 'uuid',
-        constraint: 'PRIMARY KEY',
-        description: 'UUID назначает сервер',
+        constraint: 'NOT NULL DEFAULT uuid_generate_v4()',
+        description: 'UUID, генерируется PostgreSQL',
       },
       {
         name: 'trip_id',
         type: 'uuid',
-        constraint: 'NOT NULL REFERENCES trips(id) ON DELETE CASCADE',
-        description: 'Поездка',
+        constraint: 'NOT NULL',
+        description: 'Поездка; NULL допустим только у личного чек-листа',
       },
       {
-        name: 'created_by',
+        name: 'created_by_id',
         type: 'uuid',
-        constraint: 'NOT NULL REFERENCES users(id) ON DELETE CASCADE',
-        description: 'Кто пригласил',
+        constraint: 'NOT NULL',
+        description: 'Создатель',
       },
       {
         name: 'token_hash',
-        type: 'char(64)',
-        constraint: 'NOT NULL UNIQUE',
-        description: 'Хеш токена; исходный токен выдаётся при создании',
+        type: 'character varying(64)',
+        constraint: 'NOT NULL',
+        description: 'Хеш секретного токена; не выдаётся клиенту',
       },
       {
         name: 'expires_at',
-        type: 'timestamptz',
+        type: 'TIMESTAMP WITH TIME ZONE',
         constraint: 'NOT NULL',
         description: 'Срок действия',
       },
       {
+        name: 'revoked_at',
+        type: 'TIMESTAMP WITH TIME ZONE',
+        constraint: '',
+        description: 'Дата отзыва; NULL для неотозванной записи',
+      },
+      {
         name: 'max_uses',
         type: 'integer',
-        constraint: 'NOT NULL CHECK (max_uses > 0)',
-        description: 'Лимит новых участников',
+        constraint: 'NOT NULL',
+        description: 'Максимум использований приглашения',
       },
       {
         name: 'use_count',
         type: 'integer',
-        constraint: 'NOT NULL DEFAULT 0 CHECK (use_count >= 0)',
-        description: 'Число принятых приглашений',
-      },
-      {
-        name: 'revoked_at',
-        type: 'timestamptz',
-        constraint: '',
-        description: 'Дата отзыва или NULL',
-      },
-      {
-        name: 'created_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Время создания',
-      },
-      {
-        name: 'updated_at',
-        type: 'timestamptz',
-        constraint: 'NOT NULL DEFAULT now()',
-        description: 'Обновляется ORM при каждой записи',
+        constraint: "NOT NULL DEFAULT '0'",
+        description: 'Число использований',
       },
     ],
-    rules: [
-      'Принятие выдаёт только viewer; роль не задаётся клиентом.',
-      'Проверка лимита, создание членства и увеличение счётчика — одна транзакция. QR-код не хранится.',
+    constraints: [
+      'PRIMARY KEY (id)',
+      'CONSTRAINT "UQ_872ac94a64b3d44fc4b554780cd" UNIQUE (token_hash)',
+      'CONSTRAINT "invitations_use_count" CHECK ("use_count" >= 0 AND "use_count" <= "max_uses")',
+      'CONSTRAINT "invitations_max_uses" CHECK ("max_uses" > 0)',
+      'FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE',
+      'FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE RESTRICT',
     ],
-    source: 'InviteForm.vue; JoinPage.vue',
-    constraints: ['CHECK (use_count <= max_uses)'],
     indexes: ['CREATE INDEX invitations_trip_idx ON invitations (trip_id);'],
+    rules: [
+      'Проверка лимита, добавление участника viewer и увеличение use_count должны выполняться атомарно.',
+      'Срок, отзыв и права проверяются сервисом.',
+    ],
+    source: 'api/src/users/entities/invitation.entity.ts',
+  },
+  {
+    name: 'day_cost_estimates',
+    model: 'DayCostEstimatesEntity',
+    description: 'Последний сохранённый расчёт стоимости дня',
+    fields: [
+      {
+        name: 'id',
+        type: 'uuid',
+        constraint: 'NOT NULL DEFAULT uuid_generate_v4()',
+        description: 'UUID, генерируется PostgreSQL',
+      },
+      {
+        name: 'trip_id',
+        type: 'uuid',
+        constraint: 'NOT NULL',
+        description: 'Поездка; NULL допустим только у личного чек-листа',
+      },
+      {
+        name: 'date',
+        type: 'date',
+        constraint: 'NOT NULL',
+        description: 'Календарный день поездки',
+      },
+      {
+        name: 'input_hash',
+        type: 'character varying(64)',
+        constraint: 'NOT NULL',
+        description: 'Отпечаток входных данных расчёта; фото не учитываются',
+      },
+      {
+        name: 'calculation_version',
+        type: 'character varying(64)',
+        constraint: 'NOT NULL',
+        description: 'Версия расчёта',
+      },
+      {
+        name: 'provider_model',
+        type: 'character varying(160)',
+        constraint: 'NOT NULL',
+        description: 'Модель ИИ',
+      },
+      {
+        name: 'currency',
+        type: 'character(3)',
+        constraint: "NOT NULL DEFAULT 'RUB'",
+        description: 'Только RUB',
+      },
+      {
+        name: 'calculated_at',
+        type: 'TIMESTAMP WITH TIME ZONE',
+        constraint: 'NOT NULL',
+        description: 'Время завершения расчёта, задаётся при вставке и пересчёте',
+      },
+    ],
+    constraints: [
+      'PRIMARY KEY (id)',
+      'CONSTRAINT "day_cost_estimates_trip_date_unique" UNIQUE (trip_id, date)',
+      'CONSTRAINT "day_cost_estimates_rub" CHECK ("currency" = \'RUB\')',
+      'FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE',
+    ],
+    indexes: [],
+    rules: [
+      'Один результат на (trip_id, date). Устаревание определяется сравнением input_hash.',
+      'calculated_at задаёт сервис при каждом успешном расчёте; суммарная стоимость вычисляется по event_cost_estimates.',
+    ],
+    source: 'api/src/trips/entities/day-cost-estimate.entity.ts',
+  },
+  {
+    name: 'event_cost_estimates',
+    model: 'EventCostEstimatesEntity',
+    description: 'Стоимость событий из расчёта ИИ',
+    fields: [
+      {
+        name: 'id',
+        type: 'uuid',
+        constraint: 'NOT NULL DEFAULT uuid_generate_v4()',
+        description: 'UUID, генерируется PostgreSQL',
+      },
+      {
+        name: 'day_cost_estimate_id',
+        type: 'uuid',
+        constraint: 'NOT NULL',
+        description: 'Расчёт дня',
+      },
+      {
+        name: 'event_id',
+        type: 'uuid',
+        constraint: 'NOT NULL',
+        description: 'Событие плана',
+      },
+      {
+        name: 'amount',
+        type: 'numeric(14,2)',
+        constraint: 'NOT NULL',
+        description: 'Точная десятичная сумма; в API строка',
+      },
+    ],
+    constraints: [
+      'PRIMARY KEY (id)',
+      'CONSTRAINT "event_cost_estimates_event_unique" UNIQUE (day_cost_estimate_id, event_id)',
+      'CONSTRAINT "event_cost_estimates_nonnegative" CHECK ("amount" >= 0)',
+      'FOREIGN KEY (day_cost_estimate_id) REFERENCES day_cost_estimates(id) ON DELETE CASCADE',
+      'FOREIGN KEY (event_id) REFERENCES plan_events(id) ON DELETE CASCADE',
+    ],
+    indexes: ['CREATE INDEX event_cost_estimates_event_idx ON event_cost_estimates (event_id);'],
+    rules: [
+      'Одна сумма на событие в пределах расчёта. Ноль допустим.',
+      'Соответствие события поездке и дню расчёта проверяется сервисом.',
+    ],
+    source: 'api/src/trips/entities/event-cost-estimate.entity.ts',
   },
 ]
 
 export const dtoSchemas: Record<string, Record<string, unknown>> = {
+  PhotoUpload: {
+    type: 'object',
+    properties: { file: { type: 'string', format: 'binary' } },
+    required: ['file'],
+    additionalProperties: false,
+  },
+  PhotoUploadResponse: {
+    type: 'object',
+    properties: {
+      data: {
+        type: 'object',
+        properties: { photo: { type: 'string', minLength: 1 } },
+        required: ['photo'],
+        additionalProperties: false,
+      },
+    },
+    required: ['data'],
+    additionalProperties: false,
+  },
   User: {
     type: 'object',
     properties: {
@@ -2376,11 +2347,13 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         format: 'email',
         maxLength: 254,
       },
-      notifications: {
-        type: 'boolean',
+      avatarColor: {
+        type: 'string',
+        pattern: '^#[0-9A-Fa-f]{6}$',
+        default: '#376B59',
       },
     },
-    required: ['id', 'name', 'email', 'notifications'],
+    required: ['id', 'name', 'email', 'avatarColor'],
     additionalProperties: false,
   },
   RegistrationRequest: {
@@ -2440,8 +2413,10 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         format: 'email',
         maxLength: 254,
       },
-      notifications: {
-        type: 'boolean',
+      avatarColor: {
+        type: 'string',
+        pattern: '^#[0-9A-Fa-f]{6}$',
+        default: '#376B59',
       },
     },
     required: [],
@@ -2478,42 +2453,24 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         type: 'string',
         maxLength: 160,
       },
-      start: {
+      startDate: {
         type: 'string',
         format: 'date',
       },
-      end: {
+      endDate: {
         type: 'string',
         format: 'date',
-      },
-      timeZone: {
-        type: 'string',
-        description: 'IANA timezone, например Europe/Rome',
-      },
-      status: {
-        type: 'string',
-        enum: ['upcoming', 'active'],
-      },
-      archived: {
-        type: 'boolean',
       },
       notes: {
         type: 'string',
-        maxLength: 10000,
       },
-      coverMediaId: {
-        anyOf: [
-          {
-            type: 'string',
-            format: 'uuid',
-          },
-          {
-            type: 'null',
-          },
-        ],
+      photo: {
+        type: 'string',
+        default: '',
+        description: 'Одна фотография: URL или путь; пустая строка — без фотографии.',
       },
     },
-    required: ['name', 'start', 'end', 'timeZone'],
+    required: ['name', 'country', 'startDate', 'endDate'],
     additionalProperties: false,
   },
   TripPatch: {
@@ -2528,39 +2485,21 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         type: 'string',
         maxLength: 160,
       },
-      start: {
+      startDate: {
         type: 'string',
         format: 'date',
       },
-      end: {
+      endDate: {
         type: 'string',
         format: 'date',
-      },
-      timeZone: {
-        type: 'string',
-        description: 'IANA timezone, например Europe/Rome',
-      },
-      status: {
-        type: 'string',
-        enum: ['upcoming', 'active'],
-      },
-      archived: {
-        type: 'boolean',
       },
       notes: {
         type: 'string',
-        maxLength: 10000,
       },
-      coverMediaId: {
-        anyOf: [
-          {
-            type: 'string',
-            format: 'uuid',
-          },
-          {
-            type: 'null',
-          },
-        ],
+      photo: {
+        type: 'string',
+        default: '',
+        description: 'Одна фотография: URL или путь; пустая строка — без фотографии.',
       },
     },
     required: [],
@@ -2569,6 +2508,14 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
   Trip: {
     type: 'object',
     properties: {
+      id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      createdById: {
+        type: 'string',
+        format: 'uuid',
+      },
       name: {
         type: 'string',
         minLength: 1,
@@ -2578,90 +2525,39 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         type: 'string',
         maxLength: 160,
       },
-      start: {
+      startDate: {
         type: 'string',
         format: 'date',
       },
-      end: {
+      endDate: {
         type: 'string',
         format: 'date',
-      },
-      timeZone: {
-        type: 'string',
-        description: 'IANA timezone, например Europe/Rome',
-      },
-      status: {
-        type: 'string',
-        enum: ['upcoming', 'active'],
-      },
-      archived: {
-        type: 'boolean',
       },
       notes: {
         type: 'string',
-        maxLength: 10000,
       },
-      coverMediaId: {
-        anyOf: [
-          {
-            type: 'string',
-            format: 'uuid',
-          },
-          {
-            type: 'null',
-          },
-        ],
-      },
-      id: {
+      photo: {
         type: 'string',
-        format: 'uuid',
-      },
-      imageUrl: {
-        anyOf: [
-          {
-            type: 'string',
-          },
-          {
-            type: 'null',
-          },
-        ],
+        default: '',
+        description: 'Одна фотография: URL или путь; пустая строка — без фотографии.',
       },
       role: {
         type: 'string',
         enum: ['organizer', 'viewer'],
+        description: 'Вычисляется по членству текущего пользователя.',
       },
     },
     required: [
+      'id',
+      'createdById',
       'name',
       'country',
-      'start',
-      'end',
-      'timeZone',
-      'status',
-      'archived',
+      'startDate',
+      'endDate',
       'notes',
-      'coverMediaId',
-      'id',
-      'imageUrl',
+      'photo',
       'role',
     ],
-    additionalProperties: false,
-  },
-  Coordinates: {
-    type: 'object',
-    properties: {
-      latitude: {
-        type: 'number',
-        minimum: -90,
-        maximum: 90,
-      },
-      longitude: {
-        type: 'number',
-        minimum: -180,
-        maximum: 180,
-      },
-    },
-    required: ['latitude', 'longitude'],
     additionalProperties: false,
   },
   PlaceCreate: {
@@ -2687,21 +2583,24 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         type: 'string',
         maxLength: 500,
       },
-      coordinates: {
+      latitude: {
         anyOf: [
           {
-            $ref: '#/components/schemas/Coordinates',
+            type: 'string',
+            pattern: '^-?[0-9]+(\\.[0-9]{1,6})?$',
+            description: 'PostgreSQL numeric передаётся строкой; координаты задаются парой.',
           },
           {
             type: 'null',
           },
         ],
       },
-      photoMediaId: {
+      longitude: {
         anyOf: [
           {
             type: 'string',
-            format: 'uuid',
+            pattern: '^-?[0-9]+(\\.[0-9]{1,6})?$',
+            description: 'PostgreSQL numeric передаётся строкой; координаты задаются парой.',
           },
           {
             type: 'null',
@@ -2710,7 +2609,11 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
       },
       description: {
         type: 'string',
-        maxLength: 10000,
+      },
+      photo: {
+        type: 'string',
+        default: '',
+        description: 'Одна фотография: URL или путь; пустая строка — без фотографии.',
       },
     },
     required: ['name'],
@@ -2739,21 +2642,24 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         type: 'string',
         maxLength: 500,
       },
-      coordinates: {
+      latitude: {
         anyOf: [
           {
-            $ref: '#/components/schemas/Coordinates',
+            type: 'string',
+            pattern: '^-?[0-9]+(\\.[0-9]{1,6})?$',
+            description: 'PostgreSQL numeric передаётся строкой; координаты задаются парой.',
           },
           {
             type: 'null',
           },
         ],
       },
-      photoMediaId: {
+      longitude: {
         anyOf: [
           {
             type: 'string',
-            format: 'uuid',
+            pattern: '^-?[0-9]+(\\.[0-9]{1,6})?$',
+            description: 'PostgreSQL numeric передаётся строкой; координаты задаются парой.',
           },
           {
             type: 'null',
@@ -2762,7 +2668,11 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
       },
       description: {
         type: 'string',
-        maxLength: 10000,
+      },
+      photo: {
+        type: 'string',
+        default: '',
+        description: 'Одна фотография: URL или путь; пустая строка — без фотографии.',
       },
     },
     required: [],
@@ -2771,6 +2681,14 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
   Place: {
     type: 'object',
     properties: {
+      id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      ownerId: {
+        type: 'string',
+        format: 'uuid',
+      },
       name: {
         type: 'string',
         minLength: 1,
@@ -2791,21 +2709,24 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         type: 'string',
         maxLength: 500,
       },
-      coordinates: {
+      latitude: {
         anyOf: [
           {
-            $ref: '#/components/schemas/Coordinates',
+            type: 'string',
+            pattern: '^-?[0-9]+(\\.[0-9]{1,6})?$',
+            description: 'PostgreSQL numeric передаётся строкой; координаты задаются парой.',
           },
           {
             type: 'null',
           },
         ],
       },
-      photoMediaId: {
+      longitude: {
         anyOf: [
           {
             type: 'string',
-            format: 'uuid',
+            pattern: '^-?[0-9]+(\\.[0-9]{1,6})?$',
+            description: 'PostgreSQL numeric передаётся строкой; координаты задаются парой.',
           },
           {
             type: 'null',
@@ -2814,65 +2735,29 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
       },
       description: {
         type: 'string',
-        maxLength: 10000,
       },
-      id: {
+      photo: {
         type: 'string',
-        format: 'uuid',
-      },
-      categoryName: {
-        anyOf: [
-          {
-            type: 'string',
-          },
-          {
-            type: 'null',
-          },
-        ],
-      },
-      imageUrl: {
-        anyOf: [
-          {
-            type: 'string',
-          },
-          {
-            type: 'null',
-          },
-        ],
+        default: '',
+        description: 'Одна фотография: URL или путь; пустая строка — без фотографии.',
       },
     },
     required: [
+      'id',
+      'ownerId',
       'name',
       'categoryId',
       'address',
-      'coordinates',
-      'photoMediaId',
+      'latitude',
+      'longitude',
       'description',
-      'id',
-      'categoryName',
-      'imageUrl',
+      'photo',
     ],
     additionalProperties: false,
   },
   EventCreate: {
     type: 'object',
     properties: {
-      day: {
-        type: 'string',
-        format: 'date',
-      },
-      start: {
-        type: 'string',
-        pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$',
-      },
-      end: {
-        type: 'string',
-        pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$',
-      },
-      endDay: {
-        type: 'string',
-        format: 'date',
-      },
       title: {
         type: 'string',
         minLength: 1,
@@ -2889,44 +2774,50 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
           },
         ],
       },
-      description: {
-        type: 'string',
-        maxLength: 10000,
-      },
-      ownPhotoMediaId: {
+      placeLabelSnapshot: {
         anyOf: [
           {
             type: 'string',
-            format: 'uuid',
+            maxLength: 500,
           },
           {
             type: 'null',
           },
         ],
       },
+      startDate: {
+        type: 'string',
+        format: 'date',
+      },
+      startTime: {
+        type: 'string',
+        pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,6})?)?$',
+        description: 'Локальное время без часового пояса.',
+      },
+      endDate: {
+        type: 'string',
+        format: 'date',
+      },
+      endTime: {
+        type: 'string',
+        pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,6})?)?$',
+        description: 'Локальное время без часового пояса.',
+      },
+      description: {
+        type: 'string',
+      },
+      photo: {
+        type: 'string',
+        default: '',
+        description: 'Одна фотография: URL или путь; пустая строка — без фотографии.',
+      },
     },
-    required: ['day', 'start', 'title'],
+    required: ['title', 'startDate', 'startTime', 'endDate', 'endTime'],
     additionalProperties: false,
   },
   EventPatch: {
     type: 'object',
     properties: {
-      day: {
-        type: 'string',
-        format: 'date',
-      },
-      start: {
-        type: 'string',
-        pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$',
-      },
-      end: {
-        type: 'string',
-        pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$',
-      },
-      endDay: {
-        type: 'string',
-        format: 'date',
-      },
       title: {
         type: 'string',
         minLength: 1,
@@ -2943,20 +2834,42 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
           },
         ],
       },
-      description: {
-        type: 'string',
-        maxLength: 10000,
-      },
-      ownPhotoMediaId: {
+      placeLabelSnapshot: {
         anyOf: [
           {
             type: 'string',
-            format: 'uuid',
+            maxLength: 500,
           },
           {
             type: 'null',
           },
         ],
+      },
+      startDate: {
+        type: 'string',
+        format: 'date',
+      },
+      startTime: {
+        type: 'string',
+        pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,6})?)?$',
+        description: 'Локальное время без часового пояса.',
+      },
+      endDate: {
+        type: 'string',
+        format: 'date',
+      },
+      endTime: {
+        type: 'string',
+        pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,6})?)?$',
+        description: 'Локальное время без часового пояса.',
+      },
+      description: {
+        type: 'string',
+      },
+      photo: {
+        type: 'string',
+        default: '',
+        description: 'Одна фотография: URL или путь; пустая строка — без фотографии.',
       },
     },
     required: [],
@@ -2965,21 +2878,13 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
   Event: {
     type: 'object',
     properties: {
-      day: {
+      id: {
         type: 'string',
-        format: 'date',
+        format: 'uuid',
       },
-      start: {
+      tripId: {
         type: 'string',
-        pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$',
-      },
-      end: {
-        type: 'string',
-        pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$',
-      },
-      endDay: {
-        type: 'string',
-        format: 'date',
+        format: 'uuid',
       },
       title: {
         type: 'string',
@@ -2997,90 +2902,56 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
           },
         ],
       },
+      placeLabelSnapshot: {
+        anyOf: [
+          {
+            type: 'string',
+            maxLength: 500,
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      startDate: {
+        type: 'string',
+        format: 'date',
+      },
+      startTime: {
+        type: 'string',
+        pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,6})?)?$',
+        description: 'Локальное время без часового пояса.',
+      },
+      endDate: {
+        type: 'string',
+        format: 'date',
+      },
+      endTime: {
+        type: 'string',
+        pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,6})?)?$',
+        description: 'Локальное время без часового пояса.',
+      },
       description: {
         type: 'string',
-        maxLength: 10000,
       },
-      ownPhotoMediaId: {
-        anyOf: [
-          {
-            type: 'string',
-            format: 'uuid',
-          },
-          {
-            type: 'null',
-          },
-        ],
-      },
-      id: {
+      photo: {
         type: 'string',
-        format: 'uuid',
-      },
-      tripId: {
-        type: 'string',
-        format: 'uuid',
-      },
-      place: {
-        anyOf: [
-          {
-            type: 'string',
-          },
-          {
-            type: 'null',
-          },
-        ],
-      },
-      imageUrl: {
-        anyOf: [
-          {
-            type: 'string',
-          },
-          {
-            type: 'null',
-          },
-        ],
-      },
-      imageSource: {
-        type: ['string', 'null'],
-        enum: ['place', 'event', null],
-      },
-      placeCategory: {
-        anyOf: [
-          {
-            type: 'object',
-            properties: {
-              id: {
-                type: 'string',
-                format: 'uuid',
-              },
-              name: {
-                type: 'string',
-              },
-            },
-            required: ['id', 'name'],
-            additionalProperties: false,
-          },
-          {
-            type: 'null',
-          },
-        ],
+        default: '',
+        description: 'Одна фотография: URL или путь; пустая строка — без фотографии.',
       },
     },
     required: [
-      'day',
-      'start',
-      'end',
-      'endDay',
-      'title',
-      'placeId',
-      'description',
-      'ownPhotoMediaId',
       'id',
       'tripId',
-      'place',
-      'imageUrl',
-      'imageSource',
-      'placeCategory',
+      'title',
+      'placeId',
+      'placeLabelSnapshot',
+      'startDate',
+      'startTime',
+      'endDate',
+      'endTime',
+      'description',
+      'photo',
     ],
     additionalProperties: false,
   },
@@ -3169,6 +3040,10 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         type: 'string',
         format: 'uuid',
       },
+      checklistId: {
+        type: 'string',
+        format: 'uuid',
+      },
       title: {
         type: 'string',
         minLength: 1,
@@ -3182,13 +3057,17 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         minimum: 0,
       },
     },
-    required: ['id', 'title', 'checked', 'position'],
+    required: ['id', 'checklistId', 'title', 'checked', 'position'],
     additionalProperties: false,
   },
   Checklist: {
     type: 'object',
     properties: {
       id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      ownerId: {
         type: 'string',
         format: 'uuid',
       },
@@ -3215,7 +3094,7 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         },
       },
     },
-    required: ['id', 'tripId', 'title', 'items'],
+    required: ['id', 'ownerId', 'tripId', 'title', 'items'],
     additionalProperties: false,
   },
   ChecklistCopy: {
@@ -3265,12 +3144,11 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
       },
       amount: {
         type: 'string',
-        pattern: '^[0-9]{1,12}(\\.[0-9]{1,2})?$',
-        description: 'Положительная десятичная сумма; сервер отклоняет 0',
+        pattern: '^[0-9]+(\\.[0-9]{1,2})?$',
+        description: 'Положительная сумма; ноль отклоняется сервисом и CHECK в БД.',
       },
       currency: {
-        type: 'string',
-        enum: ['RUB'],
+        const: 'RUB',
       },
     },
     required: ['title', 'amount'],
@@ -3297,12 +3175,11 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
       },
       amount: {
         type: 'string',
-        pattern: '^[0-9]{1,12}(\\.[0-9]{1,2})?$',
-        description: 'Положительная десятичная сумма; сервер отклоняет 0',
+        pattern: '^[0-9]+(\\.[0-9]{1,2})?$',
+        description: 'Положительная сумма; ноль отклоняется сервисом и CHECK в БД.',
       },
       currency: {
-        type: 'string',
-        enum: ['RUB'],
+        const: 'RUB',
       },
     },
     required: [],
@@ -3311,6 +3188,14 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
   Expense: {
     type: 'object',
     properties: {
+      id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      tripId: {
+        type: 'string',
+        format: 'uuid',
+      },
       title: {
         type: 'string',
         minLength: 1,
@@ -3329,33 +3214,14 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
       },
       amount: {
         type: 'string',
-        pattern: '^[0-9]{1,12}(\\.[0-9]{1,2})?$',
-        description: 'Положительная десятичная сумма; сервер отклоняет 0',
+        pattern: '^[0-9]+(\\.[0-9]{1,2})?$',
+        description: 'Положительная сумма; ноль отклоняется сервисом и CHECK в БД.',
       },
       currency: {
-        type: 'string',
-        enum: ['RUB'],
-      },
-      id: {
-        type: 'string',
-        format: 'uuid',
-      },
-      tripId: {
-        type: 'string',
-        format: 'uuid',
-      },
-      categoryName: {
-        anyOf: [
-          {
-            type: 'string',
-          },
-          {
-            type: 'null',
-          },
-        ],
+        const: 'RUB',
       },
     },
-    required: ['title', 'categoryId', 'amount', 'currency', 'id', 'tripId', 'categoryName'],
+    required: ['id', 'tripId', 'title', 'categoryId', 'amount', 'currency'],
     additionalProperties: false,
   },
   ExpenseSummary: {
@@ -3424,54 +3290,64 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         type: 'string',
         format: 'uuid',
       },
-      domain: {
-        type: 'string',
-        enum: ['places', 'expenses'],
-      },
-      name: {
-        type: 'string',
-      },
-      isSystem: {
-        type: 'boolean',
-      },
-      isActive: {
-        type: 'boolean',
-      },
-    },
-    required: ['id', 'domain', 'name', 'isSystem', 'isActive'],
-    additionalProperties: false,
-  },
-  Member: {
-    type: 'object',
-    properties: {
-      userId: {
-        type: 'string',
-        format: 'uuid',
-      },
-      name: {
-        type: 'string',
-      },
-      email: {
-        type: 'string',
-        format: 'email',
-        maxLength: 254,
-      },
-      role: {
-        type: 'string',
-        enum: ['organizer', 'viewer'],
-      },
-      color: {
+      ownerId: {
         anyOf: [
           {
             type: 'string',
+            format: 'uuid',
           },
           {
             type: 'null',
           },
         ],
       },
+      domain: {
+        type: 'string',
+        enum: ['places', 'expenses'],
+      },
+      name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 80,
+      },
+      isActive: {
+        type: 'boolean',
+      },
     },
-    required: ['userId', 'name', 'email', 'role', 'color'],
+    required: ['id', 'ownerId', 'domain', 'name', 'isActive'],
+    additionalProperties: false,
+  },
+  Member: {
+    type: 'object',
+    properties: {
+      tripId: {
+        type: 'string',
+        format: 'uuid',
+      },
+      userId: {
+        type: 'string',
+        format: 'uuid',
+      },
+      name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 160,
+      },
+      email: {
+        type: 'string',
+        format: 'email',
+      },
+      avatarColor: {
+        type: 'string',
+        pattern: '^#[0-9A-Fa-f]{6}$',
+        default: '#376B59',
+      },
+      role: {
+        type: 'string',
+        enum: ['organizer', 'viewer'],
+      },
+    },
+    required: ['tripId', 'userId', 'name', 'email', 'avatarColor', 'role'],
     additionalProperties: false,
   },
   InvitationCreate: {
@@ -3501,6 +3377,10 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         type: 'string',
         format: 'uuid',
       },
+      createdById: {
+        type: 'string',
+        format: 'uuid',
+      },
       role: {
         const: 'viewer',
       },
@@ -3511,14 +3391,37 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         type: 'string',
         format: 'date-time',
       },
+      revokedAt: {
+        anyOf: [
+          {
+            type: 'string',
+            format: 'date-time',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
       maxUses: {
         type: 'integer',
+        minimum: 1,
       },
       useCount: {
         type: 'integer',
+        minimum: 0,
       },
     },
-    required: ['id', 'tripId', 'role', 'url', 'expiresAt', 'maxUses', 'useCount'],
+    required: [
+      'id',
+      'tripId',
+      'createdById',
+      'role',
+      'url',
+      'expiresAt',
+      'revokedAt',
+      'maxUses',
+      'useCount',
+    ],
     additionalProperties: false,
   },
   InvitationPreview: {
@@ -3529,20 +3432,23 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
         properties: {
           name: {
             type: 'string',
+            minLength: 1,
+            maxLength: 160,
           },
           country: {
             type: 'string',
+            maxLength: 160,
           },
-          start: {
+          startDate: {
             type: 'string',
             format: 'date',
           },
-          end: {
+          endDate: {
             type: 'string',
             format: 'date',
           },
         },
-        required: ['name', 'country', 'start', 'end'],
+        required: ['name', 'country', 'startDate', 'endDate'],
         additionalProperties: false,
       },
       role: {
@@ -3554,44 +3460,6 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
       },
     },
     required: ['trip', 'role', 'expiresAt'],
-    additionalProperties: false,
-  },
-  MediaUpload: {
-    type: 'object',
-    properties: {
-      file: {
-        type: 'string',
-        format: 'binary',
-        description: 'JPG, PNG или WebP; не более 1 048 576 байт',
-      },
-    },
-    required: ['file'],
-    additionalProperties: false,
-  },
-  Media: {
-    type: 'object',
-    properties: {
-      id: {
-        type: 'string',
-        format: 'uuid',
-      },
-      mimeType: {
-        type: 'string',
-      },
-      byteSize: {
-        type: 'integer',
-      },
-      width: {
-        type: 'integer',
-      },
-      height: {
-        type: 'integer',
-      },
-      url: {
-        type: 'string',
-      },
-    },
-    required: ['id', 'mimeType', 'byteSize', 'width', 'height', 'url'],
     additionalProperties: false,
   },
   Csrf: {
@@ -3963,21 +3831,110 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
     required: ['data'],
     additionalProperties: false,
   },
-  MediaResponse: {
-    type: 'object',
-    properties: {
-      data: {
-        $ref: '#/components/schemas/Media',
-      },
-    },
-    required: ['data'],
-    additionalProperties: false,
-  },
   CsrfResponse: {
     type: 'object',
     properties: {
       data: {
         $ref: '#/components/schemas/Csrf',
+      },
+    },
+    required: ['data'],
+    additionalProperties: false,
+  },
+  EventCostEstimate: {
+    type: 'object',
+    properties: {
+      id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      dayCostEstimateId: {
+        type: 'string',
+        format: 'uuid',
+      },
+      eventId: {
+        type: 'string',
+        format: 'uuid',
+      },
+      amount: {
+        type: 'string',
+        pattern: '^[0-9]+(\\.[0-9]{1,2})?$',
+        description: 'Точное десятичное значение в рублях.',
+      },
+    },
+    required: ['id', 'dayCostEstimateId', 'eventId', 'amount'],
+    additionalProperties: false,
+  },
+  DayCostEstimate: {
+    type: 'object',
+    properties: {
+      id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      tripId: {
+        type: 'string',
+        format: 'uuid',
+      },
+      date: {
+        type: 'string',
+        format: 'date',
+      },
+      inputHash: {
+        type: 'string',
+        maxLength: 64,
+      },
+      calculationVersion: {
+        type: 'string',
+        maxLength: 64,
+      },
+      providerModel: {
+        type: 'string',
+        maxLength: 160,
+      },
+      currency: {
+        const: 'RUB',
+      },
+      calculatedAt: {
+        type: 'string',
+        format: 'date-time',
+      },
+      costs: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/EventCostEstimate',
+        },
+      },
+      total: {
+        type: 'string',
+        pattern: '^[0-9]+(\\.[0-9]{1,2})?$',
+        description: 'Точное десятичное значение в рублях.',
+      },
+      isCurrent: {
+        type: 'boolean',
+        description: 'Вычисляется по inputHash; устаревшие суммы не включаются в итог.',
+      },
+    },
+    required: [
+      'id',
+      'tripId',
+      'date',
+      'inputHash',
+      'calculationVersion',
+      'providerModel',
+      'currency',
+      'calculatedAt',
+      'costs',
+      'total',
+      'isCurrent',
+    ],
+    additionalProperties: false,
+  },
+  DayCostEstimateResponse: {
+    type: 'object',
+    properties: {
+      data: {
+        $ref: '#/components/schemas/DayCostEstimate',
       },
     },
     required: ['data'],
@@ -3989,73 +3946,67 @@ export const relationships = [
   [
     'users → trip_members → trips',
     'N:M',
-    'Участник видит поездку через членство; роль относится к конкретной поездке.',
+    'Роль относится к поездке; цвет аватара хранится только в users.',
   ],
-  ['trips → trip_places → places', 'N:M', 'Удаление связи оставляет место в личной библиотеке.'],
-  ['trips → events', '1:N', 'Событие принадлежит одной поездке и удаляется вместе с ней.'],
   [
-    'places → events',
+    'trips → trip_places → places',
+    'N:M',
+    'Удаление поездки удаляет связи, но не библиотечные места.',
+  ],
+  ['trips → plan_events', '1:N', 'События удаляются вместе с поездкой.'],
+  [
+    'places → plan_events',
     '1:N, необязательно',
-    'Удаление места обнуляет place_id; подпись и собственное фото сохраняются.',
+    'При удалении места place_id становится NULL; событие сохраняется.',
   ],
   [
     'users → checklists → checklist_items',
     '1:N → 1:N',
-    'Списки личные; trip_id — необязательный контекст.',
+    'trip_id=NULL — личный список; списки поездки удаляются вместе с поездкой.',
   ],
   [
     'categories → places / expenses',
     '1:N',
-    'Категории двух доменов, логическое удаление сохраняет историю.',
+    'Составной FK проверяет домен; RESTRICT защищает используемые категории.',
   ],
+  ['trips → expenses / invitations', '1:N', 'Расходы и приглашения удаляются вместе с поездкой.'],
   [
-    'media → trips / places / events',
-    '1:N',
-    'Только метаданные в БД; изображение — в объектном хранилище.',
-  ],
-  [
-    'trips → expenses / invitations',
-    '1:N',
-    'Общие расходы и приглашения удаляются каскадно с поездкой.',
+    'trips → day_cost_estimates → event_cost_estimates',
+    '1:N → 1:N',
+    'Один расчёт на день, одна сумма на событие в расчёте.',
   ],
 ]
 
 export const sourceMap = [
   [
     'Аккаунт',
-    'LoginPage, RegistrationPage, Profile, password.ts',
-    'users + sessions; серверные сессии и владение записями',
+    'api/src/users/entities/users.entity.ts',
+    'users; имя, почта, хеш пароля и avatar_color',
+  ],
+  ['Авторизация', 'api/src/sessions/entities/session.entity.ts', 'sessions; срок действия и отзыв'],
+  [
+    'Поездки',
+    'api/src/trips/entities/trips.entity.ts',
+    'trips; календарные даты и photo; состояние вычисляет клиент',
+  ],
+  ['Участники', 'api/src/trips/entities/trip-member.entity.ts', 'trip_members; organizer/viewer'],
+  ['Места', 'api/src/places/entities/', 'places + trip_places; одна фотография на место'],
+  [
+    'События',
+    'api/src/trips/entities/plan-event.entity.ts',
+    'plan_events; отдельные date/time без часового пояса',
+  ],
+  ['Чек-листы', 'api/src/checklists/entities/', 'checklists + checklist_items; порядок и отметки'],
+  ['Расходы', 'api/src/trips/entities/expense.entity.ts', 'expenses; decimal-строки RUB'],
+  [
+    'Расчёты ИИ',
+    'api/src/trips/entities/*cost-estimate.entity.ts',
+    'day_cost_estimates + event_cost_estimates',
   ],
   [
-    'Trip.role, Participant',
-    'trip.types.ts; editable(); members()',
-    'trip_members; профиль участника читается из users',
-  ],
-  [
-    'Place + TripPlace',
-    'placesForTrip(); addPlaceToTrip()',
-    'places + trip_places; личная библиотека отделена от поездок',
-  ],
-  [
-    'PlanEvent',
-    'EventForm; imageForEvent(); placeForEvent()',
-    'events; время с зоной поездки, фото и категория от места',
-  ],
-  [
-    'Checklist.items[]',
-    'ChecklistsPage; copyChecklistToTrip()',
-    'checklists + checklist_items; owner_id и position',
-  ],
-  [
-    'Expense.amount, category',
-    'ExpensesPage; category.types.ts',
-    'expenses + categories; numeric и отдельные ID',
-  ],
-  ['image: data URL', 'PhotoUpload; travel.storage.ts', 'media; ссылки на файлы вместо base64'],
-  [
-    '/join/:tripId и QR',
-    'InviteForm; JoinPage',
-    'invitations; секретный токен, срок, отзыв и лимит',
+    'Приглашения',
+    'api/src/users/entities/invitation.entity.ts',
+    'invitations; хеш токена, срок, отзыв и лимит',
   ],
 ]
 
@@ -4070,15 +4021,19 @@ export const permissions = [
 
 export const overviewNotes = [
   {
-    title: 'Сейчас — локальное приложение',
-    text: 'Vue 3 + Pinia; данные живут в localStorage. Собственного HTTP API, базы данных, миграций и ORM в репозитории нет. Эндпоинты ниже — предлагаемый контракт v1, а SQL — проект серверной схемы.',
+    title: 'Что уже реализовано',
+    text: 'В api/ создан NestJS-сервер с TypeORM и 14 Entity PostgreSQL. Таблицы ниже соответствуют текущим моделям, включая ограничения и правила удаления. Фронтенд пока хранит основные данные в Pinia/localStorage.',
   },
   {
-    title: 'Серверная модель расширяет клиентскую',
-    text: 'Добавлены users, sessions, owner_id, media, invitations и time_zone. Это необходимые предложения для многопользовательской версии, а не описание уже работающего сервера. ORM не выбран: модели заданы независимо от библиотеки, SQL рассчитан на PostgreSQL.',
+    title: 'HTTP-контракт пока проект',
+    text: 'Маршруты /api/v1 ниже описывают целевой контракт для текущих моделей. Бизнес-CRUD, сессии, CSRF и проверки прав ещё не реализованы. Фактические пути контроллеров и статусы показаны отдельно во вкладке API. Наличие Entity не означает готовность API.',
   },
   {
-    title: 'Существующие интеграции',
-    text: 'Карта и адреса используют Mapbox GL / Geocoding v6 напрямую из браузера; погода — Open-Meteo по геолокации. Это внешние сервисы, а не маршруты /api/v1. В этом проекте не предлагается сохранять их ответы в отдельные таблицы.',
+    title: 'Даты и фотографии',
+    text: 'Состояние и архив поездки определяет фронтенд по локальной дате пользователя. Время событий хранится без часового пояса. У поездки, места и события одно строковое поле photo. Отдельная таблица для фотографий и общие даты создания и изменения не используются.',
+  },
+  {
+    title: 'Текущие интеграции',
+    text: 'Отдельный действующий маршрут /api/ai/day-analysis обслуживает прежний формат ИИ и не сохраняет результаты в новые Entity. Новые маршруты стоимости ниже — проект. Карты и адреса используют Mapbox, погода — Open-Meteo напрямую из браузера.',
   },
 ]

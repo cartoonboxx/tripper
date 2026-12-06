@@ -22,6 +22,7 @@ export interface ApiEndpoint {
   access: string
   public?: boolean
   status: number
+  requestContentType?: 'application/json' | 'multipart/form-data'
   requestSchema?: string
   responseSchema?: string
   query?: ApiParameter[]
@@ -43,4 +44,13 @@ export interface OrmTable {
   indexes: string[]
   rules: string[]
   source: string
+}
+
+export interface CurrentApiRoute {
+  method: HttpMethod
+  path: string
+  status: number
+  source: string
+  handler: string
+  description: string
 }

@@ -326,7 +326,7 @@ describe('option store persistence', () => {
     await nextTick()
     expect(write).toHaveBeenCalledTimes(initialWrites + 1)
     expect(write).toHaveBeenLastCalledWith('tripper:profile', JSON.stringify(store.profile))
-    store.toast = 'Временное уведомление'
+    store.toast = 'Временное сообщение'
     await nextTick()
     expect(write).toHaveBeenCalledTimes(initialWrites + 1)
     expect(localStorage.getItem('tripper:toast')).toBeNull()

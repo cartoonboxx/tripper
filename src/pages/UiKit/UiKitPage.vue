@@ -353,10 +353,10 @@
       <h2>Switch</h2>
       <div :class="style.switchGrid">
         <div :class="style.switchDemo">
-          <span>Уведомления</span>
+          <span>Переключатель</span>
           <Switch
             v-model="enabled"
-            label="Уведомления" />
+            label="Переключатель" />
         </div>
         <div :class="style.switchDemo">
           <span>Выключен</span>
@@ -371,7 +371,7 @@
         </div>
       </div>
       <p :class="style.modelValue">
-        {{ enabled ? 'Уведомления включены' : 'Уведомления выключены' }}
+        {{ enabled ? 'Включено' : 'Выключено' }}
       </p>
     </section>
     <section
