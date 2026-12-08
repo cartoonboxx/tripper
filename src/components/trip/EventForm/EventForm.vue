@@ -200,7 +200,6 @@ export default defineComponent({
       this.form.place =
         place?.name || (this.selectedPlaceId === 'legacy' ? this.event?.place || '' : '')
       const values = { ...this.form, placeId: place?.id }
-      if (place) this.store.addPlaceToTrip(place.id, this.tripId)
       if (this.event) {
         const current = this.store.events.find((event) => event.id === this.event?.id)
         if (current) Object.assign(current, values)

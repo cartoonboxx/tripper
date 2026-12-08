@@ -11,6 +11,6 @@ export default defineConfig({
     command: 'npm run dev -- --port 5176 --strictPort',
     port: 5176,
     reuseExistingServer: false,
-    env: { VITE_MAPBOX_ACCESS_TOKEN: 'pk.eyJ1IjoidHJpcHBlci1lMmUiLCJhIjoiY2xvY2FsIn0.fixture' },
+    env: { MAPBOX_ACCESS_TOKEN: 'pk.eyJ1IjoidHJpcHBlci1lMmUiLCJhIjoiY2xvY2FsIn0.fixture' },
   },
 })

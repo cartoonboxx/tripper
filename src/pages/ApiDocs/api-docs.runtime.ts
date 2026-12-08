@@ -3,6 +3,58 @@ import type { CurrentApiRoute } from './ApiDocs.types'
 // Route paths and status codes checked against the current NestJS controllers.
 export const currentRoutes: CurrentApiRoute[] = [
   {
+    method: 'DELETE',
+    path: '/categories/:id',
+    status: 200,
+    source: 'api/src/categories/categories.controller.ts',
+    handler: 'remove',
+    description:
+      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+  },
+  {
+    method: 'DELETE',
+    path: '/checklists/:id',
+    status: 200,
+    source: 'api/src/checklists/checklists.controller.ts',
+    handler: 'remove',
+    description:
+      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+  },
+  {
+    method: 'DELETE',
+    path: '/media/:id',
+    status: 200,
+    source: 'api/src/media/media.controller.ts',
+    handler: 'remove',
+    description:
+      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+  },
+  {
+    method: 'DELETE',
+    path: '/places/:id',
+    status: 200,
+    source: 'api/src/places/places.controller.ts',
+    handler: 'remove',
+    description:
+      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+  },
+  {
+    method: 'DELETE',
+    path: '/trips/:id',
+    status: 204,
+    source: 'api/src/trips/trips.controller.ts',
+    handler: 'deleteTrip',
+    description: 'Организатор удаляет поездку; личные места сохраняются.',
+  },
+  {
+    method: 'DELETE',
+    path: '/trips/:id/events/:eventId',
+    status: 204,
+    source: 'api/src/trips/trips.controller.ts',
+    handler: 'deleteTripEvent',
+    description: 'Организатор удаляет событие; библиотечное место сохраняется. Ответ 204.',
+  },
+  {
     method: 'GET',
     path: '/',
     status: 200,
@@ -11,58 +63,12 @@ export const currentRoutes: CurrentApiRoute[] = [
     description: 'Проверочный ответ Hello World!',
   },
   {
-    method: 'POST',
-    path: '/places',
-    status: 201,
-    source: 'api/src/places/places.controller.ts',
-    handler: 'create',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
     method: 'GET',
-    path: '/places',
+    path: '/auth/csrf',
     status: 200,
-    source: 'api/src/places/places.controller.ts',
-    handler: 'findAll',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'GET',
-    path: '/places/:id',
-    status: 200,
-    source: 'api/src/places/places.controller.ts',
-    handler: 'findOne',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'PATCH',
-    path: '/places/:id',
-    status: 200,
-    source: 'api/src/places/places.controller.ts',
-    handler: 'update',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'DELETE',
-    path: '/places/:id',
-    status: 200,
-    source: 'api/src/places/places.controller.ts',
-    handler: 'remove',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'POST',
-    path: '/categories',
-    status: 201,
-    source: 'api/src/categories/categories.controller.ts',
-    handler: 'create',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+    source: 'api/src/sessions/sessions.controller.ts',
+    handler: 'getCsrf',
+    description: 'Выдаёт CSRF-токен и устанавливает cookie.',
   },
   {
     method: 'GET',
@@ -79,33 +85,6 @@ export const currentRoutes: CurrentApiRoute[] = [
     status: 200,
     source: 'api/src/categories/categories.controller.ts',
     handler: 'findOne',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'PATCH',
-    path: '/categories/:id',
-    status: 200,
-    source: 'api/src/categories/categories.controller.ts',
-    handler: 'update',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'DELETE',
-    path: '/categories/:id',
-    status: 200,
-    source: 'api/src/categories/categories.controller.ts',
-    handler: 'remove',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'POST',
-    path: '/checklists',
-    status: 201,
-    source: 'api/src/checklists/checklists.controller.ts',
-    handler: 'create',
     description:
       'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
   },
@@ -128,78 +107,6 @@ export const currentRoutes: CurrentApiRoute[] = [
       'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
   },
   {
-    method: 'PATCH',
-    path: '/checklists/:id',
-    status: 200,
-    source: 'api/src/checklists/checklists.controller.ts',
-    handler: 'update',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'DELETE',
-    path: '/checklists/:id',
-    status: 200,
-    source: 'api/src/checklists/checklists.controller.ts',
-    handler: 'remove',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'POST',
-    path: '/sessions',
-    status: 201,
-    source: 'api/src/sessions/sessions.controller.ts',
-    handler: 'create',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'GET',
-    path: '/sessions',
-    status: 200,
-    source: 'api/src/sessions/sessions.controller.ts',
-    handler: 'findAll',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'GET',
-    path: '/sessions/:id',
-    status: 200,
-    source: 'api/src/sessions/sessions.controller.ts',
-    handler: 'findOne',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'PATCH',
-    path: '/sessions/:id',
-    status: 200,
-    source: 'api/src/sessions/sessions.controller.ts',
-    handler: 'update',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'DELETE',
-    path: '/sessions/:id',
-    status: 200,
-    source: 'api/src/sessions/sessions.controller.ts',
-    handler: 'remove',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
-    method: 'POST',
-    path: '/media',
-    status: 201,
-    source: 'api/src/media/media.controller.ts',
-    handler: 'create',
-    description:
-      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
-  },
-  {
     method: 'GET',
     path: '/media',
     status: 200,
@@ -218,6 +125,83 @@ export const currentRoutes: CurrentApiRoute[] = [
       'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
   },
   {
+    method: 'GET',
+    path: '/places',
+    status: 200,
+    source: 'api/src/places/places.controller.ts',
+    handler: 'findAll',
+    description:
+      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+  },
+  {
+    method: 'GET',
+    path: '/places/:id',
+    status: 200,
+    source: 'api/src/places/places.controller.ts',
+    handler: 'findOne',
+    description:
+      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+  },
+  {
+    method: 'GET',
+    path: '/trips',
+    status: 200,
+    source: 'api/src/trips/trips.controller.ts',
+    handler: 'getTrips',
+    description: 'Список поездок текущего участника с фильтрами и пагинацией.',
+  },
+  {
+    method: 'GET',
+    path: '/trips/:id',
+    status: 200,
+    source: 'api/src/trips/trips.controller.ts',
+    handler: 'getTripById',
+    description: 'Возвращает поездку и роль текущего участника.',
+  },
+  {
+    method: 'GET',
+    path: '/trips/:id/events',
+    status: 200,
+    source: 'api/src/trips/trips.controller.ts',
+    handler: 'getTripEvents',
+    description:
+      'Возвращает события участнику поездки с фильтром day и пагинацией по startDate, startTime, id.',
+  },
+  {
+    method: 'GET',
+    path: '/trips/:id/events/:eventId',
+    status: 200,
+    source: 'api/src/trips/trips.controller.ts',
+    handler: 'getTripEventById',
+    description: 'Возвращает событие участнику поездки по tripId и eventId.',
+  },
+  {
+    method: 'GET',
+    path: '/users/me',
+    status: 200,
+    source: 'api/src/users/users.controller.ts',
+    handler: 'me',
+    description: 'Возвращает текущего пользователя по сессии.',
+  },
+  {
+    method: 'PATCH',
+    path: '/categories/:id',
+    status: 200,
+    source: 'api/src/categories/categories.controller.ts',
+    handler: 'update',
+    description:
+      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+  },
+  {
+    method: 'PATCH',
+    path: '/checklists/:id',
+    status: 200,
+    source: 'api/src/checklists/checklists.controller.ts',
+    handler: 'update',
+    description:
+      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+  },
+  {
     method: 'PATCH',
     path: '/media/:id',
     status: 200,
@@ -227,12 +211,129 @@ export const currentRoutes: CurrentApiRoute[] = [
       'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
   },
   {
-    method: 'DELETE',
-    path: '/media/:id',
+    method: 'PATCH',
+    path: '/places/:id',
     status: 200,
-    source: 'api/src/media/media.controller.ts',
-    handler: 'remove',
+    source: 'api/src/places/places.controller.ts',
+    handler: 'update',
     description:
       'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+  },
+  {
+    method: 'PATCH',
+    path: '/trips/:id',
+    status: 200,
+    source: 'api/src/trips/trips.controller.ts',
+    handler: 'updateTrip',
+    description: 'Организатор обновляет переданные поля поездки.',
+  },
+  {
+    method: 'PATCH',
+    path: '/trips/:id/events/:eventId',
+    status: 200,
+    source: 'api/src/trips/trips.controller.ts',
+    handler: 'updateTripEvent',
+    description: 'Организатор обновляет событие с проверкой дат, места и CSRF.',
+  },
+  {
+    method: 'PATCH',
+    path: '/users/me',
+    status: 200,
+    source: 'api/src/users/users.controller.ts',
+    handler: 'updateMe',
+    description: 'Обновляет профиль текущего пользователя.',
+  },
+  {
+    method: 'PATCH',
+    path: '/users/me/password',
+    status: 204,
+    source: 'api/src/users/users.controller.ts',
+    handler: 'updatePassword',
+    description: 'Меняет пароль и отзывает остальные сессии.',
+  },
+  {
+    method: 'POST',
+    path: '/auth/login',
+    status: 200,
+    source: 'api/src/sessions/sessions.controller.ts',
+    handler: 'login',
+    description: 'Проверяет учётные данные и создаёт сессию.',
+  },
+  {
+    method: 'POST',
+    path: '/auth/logout',
+    status: 204,
+    source: 'api/src/sessions/sessions.controller.ts',
+    handler: 'logout',
+    description: 'Отзывает сессию и очищает cookie.',
+  },
+  {
+    method: 'POST',
+    path: '/auth/registration',
+    status: 201,
+    source: 'api/src/sessions/sessions.controller.ts',
+    handler: 'registration',
+    description: 'Создаёт пользователя и сессию.',
+  },
+  {
+    method: 'POST',
+    path: '/categories',
+    status: 201,
+    source: 'api/src/categories/categories.controller.ts',
+    handler: 'create',
+    description:
+      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+  },
+  {
+    method: 'POST',
+    path: '/checklists',
+    status: 201,
+    source: 'api/src/checklists/checklists.controller.ts',
+    handler: 'create',
+    description:
+      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+  },
+  {
+    method: 'POST',
+    path: '/media',
+    status: 201,
+    source: 'api/src/media/media.controller.ts',
+    handler: 'create',
+    description:
+      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+  },
+  {
+    method: 'POST',
+    path: '/places',
+    status: 201,
+    source: 'api/src/places/places.controller.ts',
+    handler: 'create',
+    description:
+      'Контроллер-заглушка: сервис возвращает строку, сохранение данных и проверка прав не реализованы.',
+  },
+  {
+    method: 'POST',
+    path: '/trips',
+    status: 201,
+    source: 'api/src/trips/trips.controller.ts',
+    handler: 'createTrip',
+    description: 'Создаёт поездку и участника с ролью organizer в одной транзакции.',
+  },
+  {
+    method: 'POST',
+    path: '/trips/:id/events',
+    status: 201,
+    source: 'api/src/trips/trips.controller.ts',
+    handler: 'createTripEvent',
+    description: 'Организатор создаёт событие; проверяются даты поездки, доступ к месту и CSRF.',
+  },
+  {
+    method: 'PUT',
+    path: '/trips/:id/days/:day/event-order',
+    status: 200,
+    source: 'api/src/trips/trips.controller.ts',
+    handler: 'reorderTripEvents',
+    description:
+      'Организатор переставляет все события дня по существующим временным слотам в транзакции; требуется CSRF.',
   },
 ]

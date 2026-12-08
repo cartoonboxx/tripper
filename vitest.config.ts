@@ -8,7 +8,7 @@ export default defineConfig((env) =>
     defineConfig({
       test: {
         environment: 'jsdom',
-        exclude: [...configDefaults.exclude, 'e2e/**'],
+        exclude: [...configDefaults.exclude, 'e2e/**', 'api/**'],
         root: fileURLToPath(new URL('./', import.meta.url)),
       },
     }),

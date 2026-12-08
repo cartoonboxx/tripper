@@ -8,6 +8,7 @@ import { EventCostEstimatesEntity } from './entities/event-cost-estimate.entity.
 import { Module } from '@nestjs/common';
 import { TripsService } from './trips.service.js';
 import { TripsController } from './trips.controller.js';
+import { SessionsModule } from '../sessions/sessions.module.js';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { TripsController } from './trips.controller.js';
       DayCostEstimatesEntity,
       EventCostEstimatesEntity,
     ]),
+    SessionsModule,
   ],
   controllers: [TripsController],
   providers: [TripsService],

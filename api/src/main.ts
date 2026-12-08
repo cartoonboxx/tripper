@@ -3,10 +3,16 @@ import { AppModule, ObserveInstrument } from './app.module.js';
 import { UnprocessableEntityException, ValidationPipe, VersioningType } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import cookieParser from 'cookie-parser';
+import { NextFunction, Request, Response } from 'express';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
+  });
+
+  app.use((_request: Request, response: Response, next: NextFunction) => {
+    response.setHeader('Cache-Control', 'no-store');
+    next();
   });
 
   app.useGlobalPipes(

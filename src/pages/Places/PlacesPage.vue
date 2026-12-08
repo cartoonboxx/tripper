@@ -299,7 +299,7 @@ export default defineComponent({
         options.push({ label: category, value: category })
       return options
     },
-    tripPlaces() {
+    availablePlaces() {
       return this.tripId ? this.store.placesForTrip(this.tripId) : this.store.places
     },
     hasFilters() {
@@ -308,7 +308,7 @@ export default defineComponent({
     categoryFilters() {
       const categories = new Set([
         ...this.store.categories.places,
-        ...this.tripPlaces.map((place) => place.category),
+        ...this.availablePlaces.map((place) => place.category),
       ])
       return [
         { label: 'Все категории', value: '' },
@@ -317,7 +317,7 @@ export default defineComponent({
     },
     places() {
       const search = this.search.trim().toLocaleLowerCase('ru')
-      return this.tripPlaces.filter(
+      return this.availablePlaces.filter(
         (place) =>
           (!this.selectedCategory || place.category === this.selectedCategory) &&
           place.name.toLocaleLowerCase('ru').includes(search),

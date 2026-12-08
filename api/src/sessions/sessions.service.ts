@@ -1,5 +1,6 @@
+import { hashPassword, verifyPassword } from '../users/password.js';
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
-import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DataSource, IsNull, MoreThan, QueryFailedError } from 'typeorm';
 import { LoginDto } from './dto/login.dto.js';
 import { UsersEntity } from '../users/entities/users.entity.js';
@@ -10,15 +11,11 @@ import { SessionsEntity } from './entities/session.entity.js';
 export class SessionsService {
   constructor(private readonly dataSource: DataSource) {}
 
-  async logout(sessionToken: unknown): Promise<void> {
-    if (typeof sessionToken !== 'string' || !/^[a-f0-9]{64}$/.test(sessionToken)) {
-      throw this.sessionRequired();
-    }
-
+  async logout(sessionId: string): Promise<void> {
     const now = new Date();
     const result = await this.dataSource.getRepository(SessionsEntity).update(
       {
-        tokenHash: createHash('sha256').update(sessionToken).digest('hex'),
+        id: sessionId,
         revokedAt: IsNull(),
         expiresAt: MoreThan(now),
       },
@@ -45,10 +42,7 @@ export class SessionsService {
     });
     // Unknown accounts still perform scrypt to avoid a fast account-existence check.
     const fallbackHash = `scrypt$131072$8$1$${'0'.repeat(32)}$${'0'.repeat(128)}`;
-    const passwordMatches = await this.verifyPassword(
-      dto.password,
-      user?.passwordHash ?? fallbackHash,
-    );
+    const passwordMatches = await verifyPassword(dto.password, user?.passwordHash ?? fallbackHash);
     if (!user || !passwordMatches) {
       throw new UnauthorizedException({
         error: {
@@ -87,51 +81,8 @@ export class SessionsService {
     };
   }
 
-  private async verifyPassword(password: string, storedHash: string): Promise<boolean> {
-    const parts = storedHash.split('$');
-    const [algorithm, cost, blockSize, parallelism, salt, hash] = parts;
-    if (
-      parts.length !== 6 ||
-      algorithm !== 'scrypt' ||
-      cost !== '131072' ||
-      blockSize !== '8' ||
-      parallelism !== '1' ||
-      !/^[a-f0-9]{32}$/.test(salt ?? '') ||
-      !/^[a-f0-9]{128}$/.test(hash ?? '')
-    )
-      return false;
-
-    const key = await new Promise<Buffer>((resolve, reject) => {
-      scrypt(
-        password,
-        salt!,
-        64,
-        { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 },
-        (error, derivedKey) => {
-          if (error) reject(error);
-          else resolve(derivedKey);
-        },
-      );
-    });
-    return timingSafeEqual(key, Buffer.from(hash!, 'hex'));
-  }
-
   async register(dto: RegistrationDto) {
-    const salt = randomBytes(16).toString('hex');
-    const key = await new Promise<Buffer>((resolve, reject) => {
-      scrypt(
-        dto.password,
-        salt,
-        64,
-        { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 },
-        (error, derivedKey) => {
-          if (error) reject(error);
-          else resolve(derivedKey);
-        },
-      );
-    });
-
-    const passwordHash = `scrypt$131072$8$1$${salt}$${key.toString('hex')}`;
+    const passwordHash = await hashPassword(dto.password);
     const sessionToken = randomBytes(32).toString('hex');
     const tokenHash = createHash('sha256').update(sessionToken).digest('hex');
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);

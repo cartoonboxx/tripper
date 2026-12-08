@@ -38,10 +38,6 @@ export interface Place {
   image: string
   description: string
 }
-export interface TripPlace {
-  tripId: string
-  placeId: string
-}
 export interface ChecklistItem {
   id: string
   title: string

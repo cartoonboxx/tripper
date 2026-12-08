@@ -92,7 +92,7 @@ describe('saved places', () => {
     })
   })
 
-  it('migrates legacy links and preserves them through repeated reloads', () => {
+  it('restores personal places without creating trip associations', () => {
     localStorage.setItem(
       'tripplan:places',
       JSON.stringify(
@@ -104,40 +104,40 @@ describe('saved places', () => {
       ),
     )
     const store = useTravelStore()
-    expect(store.placesForTrip('florence')).toHaveLength(initialPlaces.length)
+    expect(store.placesForTrip('florence')).toEqual([])
     expect(store.places[0]).not.toHaveProperty('tripId')
     expect(store.places[0]).not.toHaveProperty('planned')
     setActivePinia(createPinia())
-    expect(useTravelStore().placesForTrip('florence')).toHaveLength(initialPlaces.length)
+    expect(useTravelStore().placesForTrip('florence')).toEqual([])
   })
 
-  it('reuses a place in multiple trips and keeps it after detaching', async () => {
+  it('derives unique trip places from events and preserves the library after detaching', async () => {
     const store = useTravelStore()
     const place = store.places[0]!
-    const trip = store.trips.find((trip) => trip.id !== 'florence' && trip.role === 'organizer')!
-    expect(store.addPlaceToTrip(place.id, trip.id)).toBe(true)
-    expect(store.addPlaceToTrip(place.id, trip.id)).toBe(false)
+    const first = store.events[0]!
+    const second = store.events[1]!
+    first.placeId = place.id
+    second.placeId = place.id
+    expect(store.placesForTrip('florence')).toEqual([place])
+    const trip = store.trips.find((trip) => trip.id !== 'florence')!
+    store.events.push({ ...first, id: 'other-trip-event', tripId: trip.id })
     expect(store.tripsForPlace(place.id)).toHaveLength(2)
-    store.removePlaceFromTrip(place.id, 'florence')
+    delete first.placeId
+    expect(store.placesForTrip('florence')).toEqual([place])
+    store.events = store.events.filter((event) => event.id !== second.id)
+    expect(store.placesForTrip('florence')).toEqual([])
     expect(store.places).toContainEqual(place)
-    expect(store.placesForTrip('florence')).not.toContainEqual(place)
-    expect(store.placesForTrip(trip.id)).toContainEqual(place)
     await nextTick()
     setActivePinia(createPinia())
     const restored = useTravelStore()
-    expect(restored.placesForTrip('florence')).not.toContainEqual(place)
+    expect(restored.placesForTrip('florence')).toEqual([])
     expect(restored.placesForTrip(trip.id)).toContainEqual(place)
+    const event = restored.events.find((event) => event.id === 'other-trip-event')!
+    const snapshot = event.place
     restored.removePlace(place.id)
-    expect(restored.tripPlaces.some((link) => link.placeId === place.id)).toBe(false)
-  })
-
-  it('protects viewer trips and rejects missing places', () => {
-    const store = useTravelStore()
-    store.trips.find((trip) => trip.id === 'florence')!.role = 'viewer'
-    const links = structuredClone(store.tripPlaces.map((link) => ({ ...link })))
-    expect(store.addPlaceToTrip('missing', 'florence')).toBe(false)
-    store.removePlaceFromTrip(store.places[0]!.id, 'florence')
-    expect(store.tripPlaces).toEqual(links)
+    expect(event.placeId).toBeUndefined()
+    expect(event.place).toBe(snapshot)
+    expect(restored.placesForTrip(trip.id)).toEqual([])
   })
 })
 
@@ -237,7 +237,7 @@ describe('archived trips', () => {
       expect(store.trips[0]).toEqual({ ...legacyTrip, status: 'upcoming', archived: true })
       expect(store.trips[1]).toEqual(upcomingTrip)
       expect(store.events).toEqual(initialEvents)
-      expect(store.placesForTrip(legacyTrip.id)).not.toHaveLength(0)
+      expect(store.placesForTrip(legacyTrip.id)).toEqual([])
       expect(JSON.parse(localStorage.getItem('tripper:trips')!)[0].archived).toBe(true)
 
       // Restoring a migrated trip must survive future reloads.
@@ -301,17 +301,10 @@ describe('state restoration', () => {
     expect(store.places[1]!.image).toBe('data:image/png;base64,foodgallery')
   })
 
-  it('uses current place links over legacy links and drops missing places', () => {
-    localStorage.setItem(
-      'tripper:places',
-      JSON.stringify([{ ...initialPlaces[0], tripId: 'florence' }]),
-    )
-    const link = { placeId: initialPlaces[0]!.id, tripId: 'altai' }
-    localStorage.setItem(
-      'tripper:tripPlaces',
-      JSON.stringify([link, { placeId: 'missing', tripId: 'florence' }]),
-    )
-    expect(useTravelStore().tripPlaces).toEqual([link])
+  it('ignores dangling place references when deriving places', () => {
+    const store = useTravelStore()
+    store.events[0]!.placeId = 'missing'
+    expect(store.placesForTrip('florence')).toEqual([])
   })
 })
 

@@ -13,6 +13,10 @@ services:
   front:
     build:
       context: .
+    environment:
+      - MAPBOX_ACCESS_TOKEN=${MAPBOX_ACCESS_TOKEN}
+      - CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}
+      - CLOUDFLARE_AI_API_TOKEN=${CLOUDFLARE_AI_API_TOKEN}
     ports:
       - '3000:3000'
     depends_on:

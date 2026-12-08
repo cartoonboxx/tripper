@@ -66,7 +66,7 @@ describe('Mapbox address formatting', () => {
 
 describe('Mapbox Geocoding v6 requests', () => {
   it('previews addresses without permanent storage or autocomplete', async () => {
-    vi.stubEnv('VITE_MAPBOX_ACCESS_TOKEN', 'pk.test')
+    vi.stubEnv('MAPBOX_ACCESS_TOKEN', 'pk.test')
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockResolvedValue(
@@ -88,7 +88,7 @@ describe('Mapbox Geocoding v6 requests', () => {
   })
 
   it('sends latitude and longitude explicitly and permits address or street fallback', async () => {
-    vi.stubEnv('VITE_MAPBOX_ACCESS_TOKEN', 'pk.test')
+    vi.stubEnv('MAPBOX_ACCESS_TOKEN', 'pk.test')
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockResolvedValue(new Response(JSON.stringify({ features: [] })))
@@ -104,7 +104,7 @@ describe('Mapbox Geocoding v6 requests', () => {
   })
 
   it('reports rejected credentials and invalid API responses instead of empty results', async () => {
-    vi.stubEnv('VITE_MAPBOX_ACCESS_TOKEN', 'pk.test')
+    vi.stubEnv('MAPBOX_ACCESS_TOKEN', 'pk.test')
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(new Response(null, { status: 401 }))

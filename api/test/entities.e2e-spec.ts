@@ -61,7 +61,7 @@ describe.skipIf(process.env.ENTITY_DATABASE_TESTS !== 'true')('Entity schema (Po
     );
     return id;
   }
-  it('registers all 14 tables and no removed fields', () => {
+  it('registers all 13 tables and no removed fields', () => {
     expect(db.entityMetadatas.map((m) => m.tableName).sort()).toEqual(
       [
         'users',
@@ -71,7 +71,6 @@ describe.skipIf(process.env.ENTITY_DATABASE_TESTS !== 'true')('Entity schema (Po
         'invitations',
         'categories',
         'places',
-        'trip_places',
         'plan_events',
         'checklists',
         'checklist_items',
@@ -152,7 +151,7 @@ describe.skipIf(process.env.ENTITY_DATABASE_TESTS !== 'true')('Entity schema (Po
     await rejects('DELETE FROM categories WHERE id=$1', [id], '23503');
     await query.query('UPDATE categories SET is_active=false WHERE id=$1', [id]);
   });
-  it('validates coordinates, place links, event times and preserves events when deleting a place', async () => {
+  it('validates coordinates, event places, event times and preserves events when deleting a place', async () => {
     const id = randomUUID();
     await query.query(`INSERT INTO places (id,owner_id,name) VALUES ($1,$2,'Museum')`, [
       id,
@@ -160,19 +159,12 @@ describe.skipIf(process.env.ENTITY_DATABASE_TESTS !== 'true')('Entity schema (Po
     ]);
     await rejects('UPDATE places SET latitude=91,longitude=0 WHERE id=$1', [id]);
     await rejects('UPDATE places SET latitude=10 WHERE id=$1', [id]);
-    await query.query('INSERT INTO trip_places (trip_id,place_id) VALUES ($1,$2)', [tripId, id]);
-    await rejects(
-      'INSERT INTO trip_places (trip_id,place_id) VALUES ($1,$2)',
-      [tripId, id],
-      '23505',
-    );
     const eventId = await event(id);
     await rejects(`UPDATE plan_events SET end_time='09:00' WHERE id=$1`, [eventId]);
     await query.query('DELETE FROM places WHERE id=$1', [id]);
     expect(
       (await query.query('SELECT place_id FROM plan_events WHERE id=$1', [eventId]))[0].place_id,
     ).toBeNull();
-    expect(await query.query('SELECT * FROM trip_places WHERE place_id=$1', [id])).toEqual([]);
   });
   it('supports personal checklists and atomic position swaps', async () => {
     const id = randomUUID();

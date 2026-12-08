@@ -2,7 +2,6 @@ import {
   initialTrips,
   initialEvents,
   initialPlaces,
-  initialTripPlaces,
   initialChecklists,
   initialParticipants,
   initialExpenses,
@@ -11,7 +10,6 @@ import type {
   Trip,
   PlanEvent,
   Place,
-  TripPlace,
   Checklist,
   Participant,
   Expense,
@@ -49,16 +47,7 @@ function restoreTrips(): Trip[] {
 }
 
 function restorePlaces() {
-  const savedPlaces = restore<(Place & { tripId?: string; planned?: boolean })[]>(
-    'places',
-    initialPlaces.map((place) => ({
-      ...place,
-      tripId: initialTripPlaces.find((link) => link.placeId === place.id)?.tripId,
-    })),
-  )
-  const legacyLinks = savedPlaces.flatMap((place) =>
-    place.tripId ? [{ placeId: place.id, tripId: place.tripId }] : [],
-  )
+  const savedPlaces = restore<Place[]>('places', initialPlaces)
   const places: Place[] = savedPlaces.map((place) => ({
     id: place.id,
     name: place.name,
@@ -68,14 +57,11 @@ function restorePlaces() {
     image: place.image,
     description: place.description,
   }))
-  const tripPlaces = restore<TripPlace[]>('tripPlaces', legacyLinks).filter((link) =>
-    places.some((place) => place.id === link.placeId),
-  )
-  return { places: restoreImages(places), tripPlaces }
+  return restoreImages(places)
 }
 
 export function createTravelState() {
-  const { places, tripPlaces } = restorePlaces()
+  const places = restorePlaces()
   const events = restoreImages(restore<PlanEvent[]>('events', initialEvents))
   const expenses = restore<Expense[]>('expenses', initialExpenses)
   const saved = restore<Partial<Categories>>('categories', {})
@@ -110,7 +96,6 @@ export function createTravelState() {
     events,
     categories,
     places,
-    tripPlaces,
     checklists: restore<Checklist[]>('checklists', initialChecklists),
     participants: restore<Participant[]>('participants', initialParticipants),
     expenses,

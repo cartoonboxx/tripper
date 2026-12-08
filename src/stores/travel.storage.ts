@@ -22,7 +22,6 @@ const persistedKeys = [
   'trips',
   'events',
   'places',
-  'tripPlaces',
   'checklists',
   'participants',
   'expenses',

@@ -189,8 +189,8 @@ describe('API documentation and current Entity schema', () => {
     expect(dtoSchemas.EventCreate!.properties).not.toHaveProperty('category')
   })
 
-  it('exports all 14 tables in dependency order with current deletion and uniqueness rules', () => {
-    expect(tables).toHaveLength(14)
+  it('exports all 13 tables in dependency order with current deletion and uniqueness rules', () => {
+    expect(tables).toHaveLength(13)
     const names = new Set(tables.map((table) => table.name))
     const created = new Set<string>()
     for (const table of tables) {
@@ -209,7 +209,6 @@ describe('API documentation and current Entity schema', () => {
       created.add(table.name)
     }
     expect(names.has('media')).toBe(false)
-    expect(sqlSchema).toContain('PRIMARY KEY (trip_id, place_id)')
     expect(sqlSchema).toContain('FOREIGN KEY (place_id) REFERENCES places(id) ON DELETE SET NULL')
     expect(sqlSchema).toContain('FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE')
     expect(sqlSchema).toContain('DEFERRABLE INITIALLY DEFERRED')

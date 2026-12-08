@@ -257,7 +257,7 @@ describe('page actions', () => {
       global: { ...tripPage, mocks: { $route: { params: {} } } },
     })
     const page = wrapper.vm
-    const existing = page.store.placesForTrip('florence')[0]!
+    const existing = page.store.places[0]!
     const originalName = existing.name
     page.open(existing)
     page.form.name = 'Новое название'
@@ -273,7 +273,7 @@ describe('page actions', () => {
     expect(created).toMatchObject({ name: 'Новое место' })
     expect(page.store.placesForTrip('florence')).not.toContainEqual(created)
     page.detail = created
-    page.store.addPlaceToTrip(created.id, 'florence')
+    page.store.events[0]!.placeId = created.id
     expect(page.store.placesForTrip('florence')).toContainEqual(created)
     expect(created.id).not.toBe(existing.id)
     page.deleting = created

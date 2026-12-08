@@ -1,12 +1,4 @@
-import type {
-  Trip,
-  PlanEvent,
-  Place,
-  TripPlace,
-  Checklist,
-  Participant,
-  Expense,
-} from '@/types/trip.types'
+import type { Trip, PlanEvent, Place, Checklist, Participant, Expense } from '@/types/trip.types'
 export const initialTrips: Trip[] = [
   {
     id: 'florence',
@@ -117,11 +109,6 @@ export const initialPlaces: Place[] = [
     image: '',
     description: 'Свежие продукты и маленькие гастрономические открытия.',
   },
-]
-export const initialTripPlaces: TripPlace[] = [
-  { tripId: 'florence', placeId: 'p1' },
-  { tripId: 'florence', placeId: 'p2' },
-  { tripId: 'florence', placeId: 'p3' },
 ]
 export const initialChecklists: Checklist[] = [
   {

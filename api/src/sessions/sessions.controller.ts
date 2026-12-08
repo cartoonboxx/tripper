@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Header, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { LoginDto } from './dto/login.dto.js';
 import { CsrfService } from './csrf.service.js';
+import { SessionGuard } from './session.guard.js';
+import type { AuthenticatedRequest } from '../types/authenticated-request.js';
 import { CsrfGuard } from './scrf.guard.js';
 import { RegistrationDto } from './dto/create-session.dto.js';
 import { SessionsService } from './sessions.service.js';
@@ -15,13 +17,12 @@ export class SessionsController {
 
   @Post('logout')
   @HttpCode(204)
-  @Header('Cache-Control', 'no-store')
-  @UseGuards(CsrfGuard)
+  @UseGuards(SessionGuard, CsrfGuard)
   async logout(
-    @Req() request: Request,
+    @Req() request: AuthenticatedRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    await this.sessionsService.logout(request.cookies?.tripper_session);
+    await this.sessionsService.logout(request.session.id);
     this.csrfService.revoke(request.cookies?.tripper_csrf);
 
     const cookieOptions = {
@@ -36,7 +37,6 @@ export class SessionsController {
 
   @Post('login')
   @HttpCode(200)
-  @Header('Cache-Control', 'no-store')
   @UseGuards(CsrfGuard)
   async login(
     @Body() dto: LoginDto,
@@ -68,7 +68,6 @@ export class SessionsController {
   }
 
   @Get('csrf')
-  @Header('Cache-Control', 'no-store')
   getCsrf(@Res({ passthrough: true }) response: Response) {
     const { token, cookieValue } = this.csrfService.issue();
 

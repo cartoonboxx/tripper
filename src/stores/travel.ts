@@ -28,13 +28,13 @@ const createTravelStore = defineStore('travel', {
       state.trips.find((trip) => trip.id === tripId)?.role === 'organizer',
     placesForTrip: (state) => (tripId: string) => {
       const ids = new Set(
-        state.tripPlaces.filter((link) => link.tripId === tripId).map((link) => link.placeId),
+        state.events.filter((event) => event.tripId === tripId).map((event) => event.placeId),
       )
       return state.places.filter((place) => ids.has(place.id))
     },
     tripsForPlace: (state) => (placeId: string) => {
       const ids = new Set(
-        state.tripPlaces.filter((link) => link.placeId === placeId).map((link) => link.tripId),
+        state.events.filter((event) => event.placeId === placeId).map((event) => event.tripId),
       )
       return state.trips.filter((trip) => ids.has(trip.id))
     },
@@ -102,22 +102,11 @@ const createTravelStore = defineStore('travel', {
       })
       return id
     },
-    addPlaceToTrip(placeId: string, tripId: string) {
-      if (!this.editable(tripId) || !this.places.some((place) => place.id === placeId)) return false
-      if (this.tripPlaces.some((link) => link.placeId === placeId && link.tripId === tripId))
-        return false
-      this.tripPlaces.push({ placeId, tripId })
-      return true
-    },
-    removePlaceFromTrip(placeId: string, tripId: string) {
-      if (!this.editable(tripId)) return
-      this.tripPlaces = this.tripPlaces.filter(
-        (link) => link.placeId !== placeId || link.tripId !== tripId,
-      )
-    },
     removePlace(placeId: string) {
       this.places = this.places.filter((place) => place.id !== placeId)
-      this.tripPlaces = this.tripPlaces.filter((link) => link.placeId !== placeId)
+      for (const event of this.events) {
+        if (event.placeId === placeId) delete event.placeId
+      }
     },
     moveEvent(eventId: string, targetId: string) {
       const event = this.events.find((item) => item.id === eventId)

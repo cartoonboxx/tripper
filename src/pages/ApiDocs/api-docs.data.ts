@@ -302,7 +302,7 @@ export const endpoints: ApiEndpoint[] = [
     path: '/trips/{tripId}',
     summary: 'Удалить поездку',
     description:
-      'Каскадно удаляет события, расходы, участников, приглашения, связи мест, списки поездки и расчёты ИИ. Личные места и личные чек-листы с trip_id=NULL остаются.',
+      'Каскадно удаляет события, расходы, участников, приглашения, списки поездки и расчёты ИИ. Личные места и личные чек-листы с trip_id=NULL остаются.',
     access: 'Организатор',
     status: 204,
   },
@@ -313,7 +313,7 @@ export const endpoints: ApiEndpoint[] = [
     path: '/places',
     summary: 'Библиотека мест',
     description:
-      'Только собственные сохранённые места. Для мест чужой поездки используйте /trips/{tripId}/places.',
+      'Личная библиотека сохранённых мест. Место можно выбрать при создании или редактировании события поездки.',
     access: 'Авторизованный пользователь',
     status: 200,
     responseSchema: 'PlaceList',
@@ -380,7 +380,7 @@ export const endpoints: ApiEndpoint[] = [
     path: '/places',
     summary: 'Сохранить место',
     description:
-      'Создаёт личное место без автоматического прикрепления к поездке. latitude/longitude — decimal-строки, либо обе null. Домен категории places проверяется составным FK. photo — одна строка.',
+      'Создаёт личное место. Связь с поездкой возникает только через событие с placeId. latitude/longitude — decimal-строки, либо обе null. Домен категории places проверяется составным FK. photo — одна строка.',
     access: 'Авторизованный пользователь',
     status: 201,
     requestSchema: 'PlaceCreate',
@@ -414,7 +414,7 @@ export const endpoints: ApiEndpoint[] = [
     path: '/places/{placeId}',
     summary: 'Получить место',
     description:
-      'Владелец или участник поездки, в которую место добавлено. Личные места других пользователей не раскрываются.',
+      'Владелец или участник поездки, событие которой ссылается на это место через placeId. Личные места других пользователей не раскрываются.',
     access: 'Авторизованный пользователь',
     status: 200,
     responseSchema: 'PlaceResponse',
@@ -468,80 +468,8 @@ export const endpoints: ApiEndpoint[] = [
     path: '/places/{placeId}',
     summary: 'Удалить место',
     description:
-      'Удаляет связи trip_places; plan_events.place_id становится NULL. Событие, текстовая подпись места и собственное photo сохраняются.',
+      'plan_events.place_id становится NULL. Событие, текстовая подпись места и собственное photo сохраняются.',
     access: 'Владелец места',
-    status: 204,
-  },
-  {
-    id: 'operation18',
-    group: '/trips',
-    method: 'GET',
-    path: '/trips/{tripId}/places',
-    summary: 'Места поездки',
-    description: 'Связь many-to-many: одно место можно прикрепить к нескольким поездкам.',
-    access: 'Участник поездки',
-    status: 200,
-    responseSchema: 'PlaceList',
-    query: [
-      {
-        name: 'limit',
-        in: 'query',
-        description: 'Размер страницы, по умолчанию 50',
-        schema: {
-          type: 'integer',
-          minimum: 1,
-          maximum: 100,
-          default: 50,
-        },
-      },
-      {
-        name: 'cursor',
-        in: 'query',
-        description: 'Непрозрачный курсор из meta.nextCursor',
-        schema: {
-          type: 'string',
-        },
-      },
-    ],
-    response: {
-      data: [
-        {
-          id: '30000000-0000-4000-8000-000000000001',
-          ownerId: '10000000-0000-4000-8000-000000000001',
-          name: 'Сады Боболи',
-          categoryId: '60000000-0000-4000-8000-000000000001',
-          address: 'Piazza de’ Pitti, 1',
-          latitude: '43.7629',
-          longitude: '11.2489',
-          description: 'Зелёные аллеи и вид на город',
-          photo: '/photos/museum.jpg',
-        },
-      ],
-      meta: {
-        nextCursor: null,
-      },
-    },
-  },
-  {
-    id: 'operation19',
-    group: '/trips',
-    method: 'PUT',
-    path: '/trips/{tripId}/places/{placeId}',
-    summary: 'Прикрепить место',
-    description:
-      'Организатор добавляет своё место. Повторное добавление безопасно: составной PK исключает дубликат.',
-    access: 'Организатор и владелец места',
-    status: 204,
-  },
-  {
-    id: 'operation20',
-    group: '/trips',
-    method: 'DELETE',
-    path: '/trips/{tripId}/places/{placeId}',
-    summary: 'Отвязать место',
-    description:
-      'Сохраняет место в библиотеке. Если на место ссылается событие поездки — 409 до удаления этой привязки из события.',
-    access: 'Организатор',
     status: 204,
   },
   {
@@ -551,7 +479,7 @@ export const endpoints: ApiEndpoint[] = [
     path: '/trips/{tripId}/events',
     summary: 'План по дням',
     description:
-      'Сортировка startDate ASC, startTime ASC, id ASC. day — календарная дата начала события без преобразования часового пояса. Категорию связанного места клиент получает из Place.',
+      'Сортировка startDate ASC, startTime ASC, id ASC. day — календарная дата начала события без преобразования часового пояса. Место задаётся через placeId события; отдельного списка привязок к поездке нет. Категорию связанного места клиент получает из Place.',
     access: 'Участник поездки',
     status: 200,
     responseSchema: 'EventList',
@@ -612,7 +540,7 @@ export const endpoints: ApiEndpoint[] = [
     path: '/trips/{tripId}/events',
     summary: 'Создать событие',
     description:
-      'Создаёт событие с startDate/startTime и endDate/endTime без часового пояса. Окончание строго позже начала. Сервис проверяет диапазон поездки и доступ к placeId. photo — собственное фото события.',
+      'Создаёт событие с startDate/startTime и endDate/endTime без часового пояса. Окончание строго позже начала. Сервис проверяет диапазон поездки и доступ к placeId: своё место или место, уже используемое событием этой поездки. При выборе места его название сохраняется в placeLabelSnapshot. photo — собственное фото события.',
     access: 'Организатор',
     status: 201,
     requestSchema: 'EventCreate',
@@ -623,7 +551,7 @@ export const endpoints: ApiEndpoint[] = [
       startDate: '2026-11-11',
       startTime: '14:35',
       endDate: '2026-11-11',
-      endTime: '11:00',
+      endTime: '15:35',
     },
     response: {
       data: {
@@ -631,7 +559,7 @@ export const endpoints: ApiEndpoint[] = [
         tripId: '20000000-0000-4000-8000-000000000001',
         title: 'Прогулка в саду',
         placeId: '30000000-0000-4000-8000-000000000001',
-        placeLabelSnapshot: '',
+        placeLabelSnapshot: 'Сады Боболи',
         startDate: '2026-11-11',
         startTime: '14:35',
         endDate: '2026-11-11',
@@ -675,13 +603,14 @@ export const endpoints: ApiEndpoint[] = [
     path: '/trips/{tripId}/events/{eventId}',
     summary: 'Изменить событие',
     description:
-      'Обновляет переданные поля. Итоговые дата и время окончания должны быть позже начала. placeId=null отвязывает место; собственное photo сохраняется.',
+      'Обновляет переданные поля. Итоговые дата и время окончания должны быть позже начала. Проверяются границы поездки и доступ к новому месту. placeId=null отвязывает место и очищает подпись, если новая не передана; собственное photo сохраняется.',
     access: 'Организатор',
     status: 200,
     requestSchema: 'EventPatch',
     responseSchema: 'EventResponse',
     request: {
-      startDate: '16:20',
+      startTime: '16:20',
+      endTime: '17:20',
     },
     response: {
       data: {
@@ -705,7 +634,8 @@ export const endpoints: ApiEndpoint[] = [
     method: 'DELETE',
     path: '/trips/{tripId}/events/{eventId}',
     summary: 'Удалить событие',
-    description: 'Не удаляет прикреплённое место или фото из библиотеки.',
+    description:
+      'Удаляет событие и его ссылку на место. Место и его фото остаются в личной библиотеке.',
     access: 'Организатор',
     status: 204,
   },
@@ -716,7 +646,7 @@ export const endpoints: ApiEndpoint[] = [
     path: '/trips/{tripId}/days/{day}/event-order',
     summary: 'Переставить события',
     description:
-      'eventIds содержит все ID выбранного дня без повторов. Как в moveEvent: существующие временные слоты остаются, события занимают их в новом порядке. Операция выполняется целиком в транзакции с блокировкой дня.',
+      'eventIds содержит все ID выбранного дня без повторов. Как в moveEvent: существующие временные слоты остаются, события занимают их в новом порядке. Переносятся начало и окончание слота, включая дату окончания после полуночи. Операция выполняется в транзакции с блокировкой поездки и событий дня. Несовпадение состава событий возвращает 409. Для событий с одинаковым началом порядок должен соответствовать сортировке по id; иначе 409.',
     access: 'Организатор',
     status: 200,
     requestSchema: 'EventReorder',
@@ -1858,33 +1788,6 @@ export const tables: OrmTable[] = [
     source: 'api/src/places/entities/place.entity.ts',
   },
   {
-    name: 'trip_places',
-    model: 'TripsPlacesEntity',
-    description: 'Прикрепление мест к поездкам',
-    fields: [
-      {
-        name: 'trip_id',
-        type: 'uuid',
-        constraint: 'NOT NULL',
-        description: 'Поездка; NULL допустим только у личного чек-листа',
-      },
-      {
-        name: 'place_id',
-        type: 'uuid',
-        constraint: 'NOT NULL',
-        description: 'Связанное место',
-      },
-    ],
-    constraints: [
-      'PRIMARY KEY (trip_id, place_id)',
-      'FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE',
-      'FOREIGN KEY (place_id) REFERENCES places(id) ON DELETE CASCADE',
-    ],
-    indexes: ['CREATE INDEX trip_places_place_idx ON trip_places (place_id);'],
-    rules: [],
-    source: 'api/src/places/entities/trip-place.entity.ts',
-  },
-  {
     name: 'plan_events',
     model: 'PlanEventsEntity',
     description: 'События с календарными датами и временем без часового пояса',
@@ -1969,7 +1872,7 @@ export const tables: OrmTable[] = [
     rules: [
       'Дата и время не преобразуются по часовому поясу устройства. Окончание строго позже начала.',
       'Удаление места обнуляет place_id, но сохраняет событие и его собственное photo.',
-      'Проверка диапазона поездки, доступа и прикрепления места к поездке требует сервисной логики.',
+      'Сервис проверяет диапазон поездки и права организатора. При выборе placeId проверяется доступ к месту: собственное место либо уже используемое событием этой поездки.',
     ],
     source: 'api/src/trips/entities/plan-event.entity.ts',
   },
@@ -3948,11 +3851,6 @@ export const relationships = [
     'N:M',
     'Роль относится к поездке; цвет аватара хранится только в users.',
   ],
-  [
-    'trips → trip_places → places',
-    'N:M',
-    'Удаление поездки удаляет связи, но не библиотечные места.',
-  ],
   ['trips → plan_events', '1:N', 'События удаляются вместе с поездкой.'],
   [
     'places → plan_events',
@@ -3990,7 +3888,11 @@ export const sourceMap = [
     'trips; календарные даты и photo; состояние вычисляет клиент',
   ],
   ['Участники', 'api/src/trips/entities/trip-member.entity.ts', 'trip_members; organizer/viewer'],
-  ['Места', 'api/src/places/entities/', 'places + trip_places; одна фотография на место'],
+  [
+    'Места',
+    'api/src/places/entities/',
+    'Личная библиотека places; события ссылаются через placeId; одна фотография на место',
+  ],
   [
     'События',
     'api/src/trips/entities/plan-event.entity.ts',
@@ -4012,7 +3914,11 @@ export const sourceMap = [
 
 export const permissions = [
   ['Поездки, события, расходы', 'Читать и изменять', 'Читать'],
-  ['Места поездки', 'Прикреплять свои; редактировать только свои', 'Читать прикреплённые'],
+  [
+    'Места событий',
+    'Выбирать свои места для событий; редактировать только свои',
+    'Читать места событий поездки',
+  ],
   ['Личная библиотека мест', 'Только владелец', 'Только владелец'],
   ['Личные чек-листы', 'Только владелец', 'Только владелец'],
   ['Копирование списка в поездку', 'Владелец списка + организатор', 'Недоступно в текущем UI'],
