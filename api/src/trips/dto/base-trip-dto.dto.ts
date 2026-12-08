@@ -1,4 +1,12 @@
-import { IsDateString, IsNotEmpty, IsString, MaxLength, MinLength, Matches } from 'class-validator';
+import {
+  IsDateString,
+  IsNotEmpty,
+  IsString,
+  MaxLength,
+  MinLength,
+  Matches,
+  ValidateIf,
+} from 'class-validator';
 import { Transform } from 'class-transformer';
 
 export class BaseTripDto {
@@ -23,4 +31,11 @@ export class BaseTripDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   @IsDateString({ strict: true })
   endDate!: string;
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  notes?: string;
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  photo?: string;
 }

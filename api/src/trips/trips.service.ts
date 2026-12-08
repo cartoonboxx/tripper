@@ -23,6 +23,7 @@ import {
   eventPlace,
   validateEventDay,
   reorderDayEvents,
+  tripData,
 } from './utils.js';
 
 @Injectable()
@@ -99,6 +100,8 @@ export class TripsService {
           startDate,
           endDate,
           createdById: userId,
+          notes: dto.notes ?? '',
+          photo: dto.photo ?? '',
         }),
       );
       await manager.save(
@@ -111,7 +114,7 @@ export class TripsService {
       return savedTrip;
     });
 
-    return { data: trip };
+    return { data: tripData(trip, 'organizer') };
   }
 
   async getTripById(userId: string, id: string) {
@@ -130,10 +133,7 @@ export class TripsService {
     }
 
     return {
-      data: {
-        ...member.trip,
-        role: member.role,
-      },
+      data: tripData(member.trip, member.role),
     };
   }
 
@@ -157,6 +157,8 @@ export class TripsService {
 
       if (dto.name !== undefined) trip.name = dto.name;
       if (dto.country !== undefined) trip.country = dto.country;
+      if (dto.notes !== undefined) trip.notes = dto.notes;
+      if (dto.photo !== undefined) trip.photo = dto.photo;
       if (dto.startDate !== undefined) trip.startDate = dto.startDate;
       if (dto.endDate !== undefined) trip.endDate = dto.endDate;
 

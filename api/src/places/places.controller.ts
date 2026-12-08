@@ -1,34 +1,30 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  ParseIntPipe,
+  Req,
+} from '@nestjs/common';
 import { PlacesService } from './places.service.js';
-import { CreatePlaceDto } from './dto/create-place.dto.js';
-import { UpdatePlaceDto } from './dto/update-place.dto.js';
+import type { AuthenticatedRequest } from '../types/authenticated-request.js';
 
 @Controller('places')
 export class PlacesController {
   constructor(private readonly placesService: PlacesService) {}
 
-  @Post()
-  create(@Body() createPlaceDto: CreatePlaceDto) {
-    return this.placesService.create(createPlaceDto);
-  }
-
   @Get()
-  findAll() {
-    return this.placesService.findAll();
-  }
-
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.placesService.findOne(+id);
-  }
-
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updatePlaceDto: UpdatePlaceDto) {
-    return this.placesService.update(+id, updatePlaceDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.placesService.remove(+id);
+  async getPlaces(
+    @Req() req: AuthenticatedRequest,
+    @Query('search') search: string,
+    @Query('categoryId') categoryId: string,
+    @Query('limit', ParseIntPipe) limit: number,
+    @Query('cursor') cursor: string,
+  ) {
+    return this.placesService.getPlaces(req.user.id, search, categoryId, limit, cursor);
   }
 }

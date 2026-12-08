@@ -118,16 +118,14 @@ export function buildOpenApi() {
   }
   return {
     openapi: '3.1.0',
-    'x-current-backend': { basePath: '/', routes: currentRoutes },
+    'x-current-backend': { basePath: '/api/v1', routes: currentRoutes },
     info: {
       title: 'Tripper API — проект контракта',
       version: '0.3.0-draft',
       description:
-        'Целевой HTTP-контракт на основе текущих TypeORM Entity PostgreSQL. NestJS и модели созданы, но бизнес-маршруты /api/v1, авторизация и проверки прав пока не реализованы. SQL-экспорт отражает текущие модели.',
+        'HTTP-контракт на основе TypeORM Entity PostgreSQL. Авторизация, профиль, маршруты поездок и приглашения реализованы. Для мест, категорий, чек-листов и медиа часть контракта остаётся целевой. SQL-экспорт отражает текущие модели.',
     },
-    servers: [
-      { url: '/api/v1', description: 'Целевой базовый путь; бизнес-маршруты пока не реализованы' },
-    ],
+    servers: [{ url: '/api/v1', description: 'Базовый путь NestJS API' }],
     tags: [...new Set(endpoints.map((endpoint) => endpoint.group))].map((name) => ({ name })),
     security: [{ sessionCookie: [] }],
     paths,

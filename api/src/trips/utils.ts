@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { isDateString, isUUID } from 'class-validator';
 import type { EntityManager } from 'typeorm';
+import type { TripMemberRole } from './entities/trip-member.entity.js';
+import { CategoriesEntity } from '../categories/entities/category.entity.js';
 import { TripMembersEntity } from './entities/trip-member.entity.js';
 import { PlanEventsEntity } from './entities/plan-event.entity.js';
 import { TripsEntity } from './entities/trips.entity.js';
@@ -158,4 +160,91 @@ export function reorderDayEvents(events: PlanEventsEntity[], eventIds: string[])
     throw new ConflictException('Для такого порядка задайте событиям разное время начала');
   }
   return ordered;
+}
+
+export async function tripAccess(
+  manager: EntityManager,
+  userId: string,
+  tripId: string,
+  write = false,
+) {
+  const lock = write ? { mode: 'pessimistic_write' as const } : undefined;
+  const trip = await manager.findOne(TripsEntity, { where: { id: tripId }, lock });
+  const member = await manager.findOne(TripMembersEntity, { where: { tripId, userId }, lock });
+  if (!trip || !member) throw new NotFoundException('Поездка не найдена');
+  if (write && member.role !== 'organizer') {
+    throw new ForbiddenException('Действие доступно только организатору');
+  }
+  return { trip, member };
+}
+
+export function moneyCents(value: string): bigint {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value))
+    throw new UnprocessableEntityException('Некорректная сумма');
+  const [whole, fraction = ''] = value.split('.');
+  return BigInt(whole!) * 100n + BigInt(fraction.padEnd(2, '0'));
+}
+
+export function formatMoney(cents: bigint): string {
+  return `${cents / 100n}.${(cents % 100n).toString().padStart(2, '0')}`;
+}
+
+export function idCursor(value: string | undefined, scope: string): string | undefined {
+  if (value === undefined) return undefined;
+  try {
+    if (value.length > 1024 || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error();
+    const parsed: unknown = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
+    if (typeof parsed !== 'object' || parsed === null) throw new Error();
+    const cursor = parsed as Record<string, unknown>;
+    if (cursor.scope !== scope || typeof cursor.id !== 'string' || !isUUID(cursor.id))
+      throw new Error();
+    return cursor.id;
+  } catch {
+    throw new UnprocessableEntityException('Некорректный курсор');
+  }
+}
+
+export function nextIdCursor(id: string, scope: string): string {
+  return Buffer.from(JSON.stringify({ id, scope })).toString('base64url');
+}
+
+export function tripData(trip: TripsEntity, role: TripMemberRole) {
+  return {
+    id: trip.id,
+    createdById: trip.createdById,
+    name: trip.name,
+    country: trip.country,
+    startDate: trip.startDate,
+    endDate: trip.endDate,
+    notes: trip.notes,
+    photo: trip.photo,
+    role,
+  };
+}
+
+export async function expenseCategory(manager: EntityManager, userId: string, id: string) {
+  const category = await manager.findOne(CategoriesEntity, {
+    where: { id, domain: 'expenses', isActive: true },
+    lock: { mode: 'pessimistic_read' },
+  });
+  if (!category || (category.ownerId !== null && category.ownerId !== userId))
+    throw new NotFoundException('Категория не найдена');
+}
+
+export function expenseData(expense: {
+  id: string;
+  tripId: string;
+  title: string;
+  categoryId: string | null;
+  amount: string;
+  currency: 'RUB';
+}) {
+  return {
+    id: expense.id,
+    tripId: expense.tripId,
+    title: expense.title,
+    categoryId: expense.categoryId,
+    amount: expense.amount,
+    currency: expense.currency,
+  };
 }

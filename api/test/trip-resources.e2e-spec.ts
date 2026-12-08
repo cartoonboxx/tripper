@@ -1,0 +1,402 @@
+import { Global, Module, ValidationPipe } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
+import cookieParser from 'cookie-parser';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { TripsModule } from '../src/trips/trips.module.js';
+import { TripCostProvider } from '../src/trips/trip-cost.provider.js';
+import { CsrfService } from '../src/sessions/csrf.service.js';
+import { UsersEntity } from '../src/users/entities/users.entity.js';
+import { InvitationsEntity } from '../src/users/entities/invitation.entity.js';
+import { SessionsEntity } from '../src/sessions/entities/session.entity.js';
+import { TripsEntity } from '../src/trips/entities/trips.entity.js';
+import { TripMembersEntity } from '../src/trips/entities/trip-member.entity.js';
+import { PlanEventsEntity } from '../src/trips/entities/plan-event.entity.js';
+import { ExpensesEntity } from '../src/trips/entities/expense.entity.js';
+import { PlacesEntity } from '../src/places/entities/place.entity.js';
+import { CategoriesEntity } from '../src/categories/entities/category.entity.js';
+import { DayCostEstimatesEntity } from '../src/trips/entities/day-cost-estimate.entity.js';
+import { EventCostEstimatesEntity } from '../src/trips/entities/event-cost-estimate.entity.js';
+
+let db: DataSource;
+@Global()
+@Module({ providers: [{ provide: DataSource, useFactory: () => db }], exports: [DataSource] })
+class TestDatabaseModule {}
+
+// Uses a unique, disposable schema; existing tables and records are never touched.
+describe.skipIf(process.env.TRIP_DATABASE_TESTS !== 'true')(
+  'Trip resources HTTP + PostgreSQL',
+  () => {
+    const schema = `tripper_test_${randomUUID().replaceAll('-', '')}`;
+    let app: INestApplication<App>;
+    let csrf: CsrfService;
+    let owner: UsersEntity;
+    let viewer: UsersEntity;
+    let outsider: UsersEntity;
+    let trip: TripsEntity;
+    const provider = { model: 'test-model', estimate: vi.fn() };
+    const tokens = new Map<string, string>();
+
+    beforeAll(async () => {
+      await ConfigModule.forRoot({ isGlobal: true });
+      db = new DataSource({
+        type: 'postgres',
+        host: process.env.POSTGRES_HOST,
+        port: Number(process.env.POSTGRES_PORT),
+        username: process.env.POSTGRES_USER,
+        password: process.env.POSTGRES_PASSWORD,
+        database: process.env.POSTGRES_DATABASE,
+        schema,
+        entities: [
+          UsersEntity,
+          InvitationsEntity,
+          SessionsEntity,
+          TripsEntity,
+          TripMembersEntity,
+          PlanEventsEntity,
+          ExpensesEntity,
+          PlacesEntity,
+          CategoriesEntity,
+          DayCostEstimatesEntity,
+          EventCostEstimatesEntity,
+        ],
+      });
+      await db.initialize();
+      await db.query(`CREATE SCHEMA "${schema}"`);
+      await db.synchronize();
+      const module = await Test.createTestingModule({
+        imports: [ConfigModule.forRoot({ isGlobal: true }), TestDatabaseModule, TripsModule],
+      })
+        .overrideProvider(TripCostProvider)
+        .useValue(provider)
+        .compile();
+      app = module.createNestApplication();
+      app.use(cookieParser());
+      app.useGlobalPipes(
+        new ValidationPipe({
+          transform: true,
+          whitelist: true,
+          forbidNonWhitelisted: true,
+          errorHttpStatusCode: 422,
+        }),
+      );
+      await app.init();
+      csrf = module.get(CsrfService);
+    }, 30000);
+    afterAll(async () => {
+      await app?.close();
+      if (db?.isInitialized) {
+        await db.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+        await db.destroy();
+      }
+    });
+    beforeEach(async () => {
+      await db.query(`TRUNCATE TABLE "${schema}"."users" CASCADE`);
+      tokens.clear();
+      provider.estimate
+        .mockReset()
+        .mockImplementation(async (input) =>
+          input.events.map((event: { id: string }) => ({ eventId: event.id, amount: '12.30' })),
+        );
+      const createUser = async (name: string) => {
+        const user = await db.manager.save(
+          db.manager.create(UsersEntity, {
+            name,
+            email: `${name}@example.com`,
+            passwordHash: 'test-only',
+          }),
+        );
+        const token = randomBytes(32).toString('hex');
+        tokens.set(user.id, token);
+        await db.manager.save(
+          db.manager.create(SessionsEntity, {
+            userId: user.id,
+            tokenHash: createHash('sha256').update(token).digest('hex'),
+            expiresAt: new Date(Date.now() + 3600000),
+            revokedAt: null,
+          }),
+        );
+        return user;
+      };
+      owner = await createUser('owner');
+      viewer = await createUser('viewer');
+      outsider = await createUser('outsider');
+      trip = await db.manager.save(
+        db.manager.create(TripsEntity, {
+          name: 'Italy',
+          country: 'Italy',
+          createdById: owner.id,
+          startDate: '2027-01-01',
+          endDate: '2027-01-03',
+        }),
+      );
+      await db.manager.save(
+        db.manager.create(TripMembersEntity, {
+          tripId: trip.id,
+          userId: owner.id,
+          role: 'organizer',
+        }),
+      );
+      await db.manager.save(
+        db.manager.create(TripMembersEntity, {
+          tripId: trip.id,
+          userId: viewer.id,
+          role: 'viewer',
+        }),
+      );
+    });
+    function auth(user = owner) {
+      const entry = csrf.issue();
+      return {
+        Cookie: `tripper_session=${tokens.get(user.id)}; tripper_csrf=${entry.cookieValue}`,
+        'X-CSRF-Token': entry.token,
+      };
+    }
+    const http = () => request(app.getHttpServer());
+
+    it('creates and patches all trip fields declared in the contract', async () => {
+      const response = await http()
+        .post('/trips')
+        .set(auth())
+        .send({
+          name: 'France',
+          country: 'France',
+          startDate: '2027-02-01',
+          endDate: '2027-02-03',
+          notes: 'Tickets',
+          photo: '/trip.jpg',
+        })
+        .expect(201);
+      expect(response.body.data).toMatchObject({
+        role: 'organizer',
+        notes: 'Tickets',
+        photo: '/trip.jpg',
+      });
+      await http()
+        .patch(`/trips/${response.body.data.id}`)
+        .set(auth())
+        .send({ notes: 'New notes', photo: '' })
+        .expect(200);
+      expect(
+        (await http().get(`/trips/${response.body.data.id}`).set(auth()).expect(200)).body.data,
+      ).toMatchObject({ notes: 'New notes', photo: '', role: 'organizer' });
+    });
+
+    it('creates, paginates, summarizes and patches expenses with exact decimal totals', async () => {
+      const base = `/trips/${trip.id}/expenses`;
+      const first = await http()
+        .post(base)
+        .set(auth())
+        .send({ title: 'Ticket', amount: '0.10' })
+        .expect(201);
+      await http().post(base).set(auth()).send({ title: 'Food', amount: '0.20' }).expect(201);
+      expect(first.body.data).not.toHaveProperty('categoryDomain');
+      const summary = await http().get(`${base}/summary`).set(auth(viewer)).expect(200);
+      expect(summary.body.data).toMatchObject({ total: '0.30', count: 2, currency: 'RUB' });
+      const page = await http().get(`${base}?limit=1`).set(auth()).expect(200);
+      expect(page.body.data).toHaveLength(1);
+      const next = await http()
+        .get(base)
+        .query({ limit: 1, cursor: page.body.meta.nextCursor })
+        .set(auth())
+        .expect(200);
+      expect(next.body.data).toHaveLength(1);
+      expect(next.body.data[0].id).not.toBe(page.body.data[0].id);
+      await http()
+        .patch(`${base}/${first.body.data.id}`)
+        .set(auth())
+        .send({ amount: '0.35' })
+        .expect(200);
+      expect((await http().get(`${base}/summary`).set(auth()).expect(200)).body.data.total).toBe(
+        '0.55',
+      );
+      await http().delete(`${base}/${first.body.data.id}`).set(auth()).expect(204);
+      await http().post(base).set(auth(viewer)).send({ title: 'No', amount: '1' }).expect(403);
+      await http().get(base).set(auth(outsider)).expect(404);
+      await http().post(base).set(auth()).send({ title: 'Zero', amount: '0.00' }).expect(422);
+    });
+
+    it('enforces category ownership, domains and filtering', async () => {
+      const category = await db.manager.save(
+        db.manager.create(CategoriesEntity, {
+          name: 'Food',
+          ownerId: owner.id,
+          domain: 'expenses',
+        }),
+      );
+      const foreign = await db.manager.save(
+        db.manager.create(CategoriesEntity, {
+          name: 'Other',
+          ownerId: outsider.id,
+          domain: 'expenses',
+        }),
+      );
+      const wrong = await db.manager.save(
+        db.manager.create(CategoriesEntity, { name: 'Park', ownerId: owner.id, domain: 'places' }),
+      );
+      const base = `/trips/${trip.id}/expenses`;
+      await http()
+        .post(base)
+        .set(auth())
+        .send({ title: 'Food', amount: '12.3', categoryId: category.id })
+        .expect(201);
+      for (const id of [foreign.id, wrong.id])
+        await http()
+          .post(base)
+          .set(auth())
+          .send({ title: 'No', amount: '1', categoryId: id })
+          .expect(404);
+      expect(
+        (
+          await http()
+            .get(`${base}/summary`)
+            .query({ categoryId: category.id })
+            .set(auth())
+            .expect(200)
+        ).body.data.byCategory[0],
+      ).toMatchObject({ name: 'Food', total: '12.30' });
+      await db.manager.update(CategoriesEntity, category.id, { isActive: false });
+      expect(
+        (await http().get(base).query({ categoryId: category.id }).set(auth()).expect(200)).body
+          .data,
+      ).toHaveLength(1);
+    });
+
+    it('protects expense scoping across trips and requires CSRF', async () => {
+      const expense = await http()
+        .post(`/trips/${trip.id}/expenses`)
+        .set(auth())
+        .send({ title: 'Ticket', amount: '1' })
+        .expect(201);
+      await http()
+        .delete(`/trips/${trip.id}/expenses/${expense.body.data.id}`)
+        .set('Cookie', `tripper_session=${tokens.get(owner.id)}`)
+        .expect(403);
+      await http()
+        .patch(`/trips/${trip.id}/expenses/${randomUUID()}`)
+        .set(auth())
+        .send({ title: 'No' })
+        .expect(404);
+    });
+
+    it('lists safe member fields, removes viewers and preserves the last organizer', async () => {
+      const base = `/trips/${trip.id}/members`;
+      const result = await http().get(base).set(auth(viewer)).expect(200);
+      expect(result.body.data).toHaveLength(2);
+      expect(result.body.data[0]).not.toHaveProperty('passwordHash');
+      await http().delete(`${base}/${owner.id}`).set(auth()).expect(409);
+      await http().delete(`${base}/${owner.id}`).set(auth(viewer)).expect(403);
+      await http().delete(`${base}/${viewer.id}`).set(auth()).expect(204);
+      await http().get(base).set(auth(viewer)).expect(404);
+    });
+
+    it('creates opaque invitations, previews only public fields and accepts idempotently', async () => {
+      const response = await http()
+        .post(`/trips/${trip.id}/invitations`)
+        .set(auth())
+        .send({ expiresAt: new Date(Date.now() + 3600000).toISOString(), maxUses: 1 })
+        .expect(201);
+      expect(response.body.data).not.toHaveProperty('tokenHash');
+      const token = new URL(response.body.data.url).pathname.split('/').at(-1)!;
+      const preview = await http().get(`/invitations/${token}`).expect(200);
+      expect(preview.body.data.trip).toEqual({
+        name: trip.name,
+        country: trip.country,
+        startDate: trip.startDate,
+        endDate: trip.endDate,
+      });
+      await http().post(`/invitations/${token}/accept`).set(auth(outsider)).expect(200);
+      await http().post(`/invitations/${token}/accept`).set(auth(outsider)).expect(200);
+      const saved = await db.manager.findOneByOrFail(InvitationsEntity, {
+        id: response.body.data.id,
+      });
+      expect(saved.useCount).toBe(1);
+      expect(saved.tokenHash).toBe(createHash('sha256').update(token).digest('hex'));
+      await http().delete(`/trips/${trip.id}/invitations/${saved.id}`).set(auth()).expect(204);
+      await http().get(`/invitations/${token}`).expect(404);
+      await http().post(`/invitations/${token}/accept`).set(auth(outsider)).expect(404);
+    });
+
+    it('serializes competing invitation accepts to enforce maxUses', async () => {
+      const extra = await db.manager.save(
+        db.manager.create(UsersEntity, {
+          name: 'extra',
+          email: 'extra@example.com',
+          passwordHash: 'test',
+        }),
+      );
+      const token = randomBytes(32).toString('hex');
+      tokens.set(extra.id, token);
+      await db.manager.save(
+        db.manager.create(SessionsEntity, {
+          userId: extra.id,
+          tokenHash: createHash('sha256').update(token).digest('hex'),
+          expiresAt: new Date(Date.now() + 3600000),
+          revokedAt: null,
+        }),
+      );
+      const invite = await http()
+        .post(`/trips/${trip.id}/invitations`)
+        .set(auth())
+        .send({ expiresAt: new Date(Date.now() + 3600000).toISOString(), maxUses: 1 })
+        .expect(201);
+      const inviteToken = new URL(invite.body.data.url).pathname.split('/').at(-1)!;
+      const results = await Promise.all(
+        [outsider, extra].map((user) =>
+          http().post(`/invitations/${inviteToken}/accept`).set(auth(user)),
+        ),
+      );
+      expect(results.map((result) => result.status).sort((a, b) => a - b)).toEqual([200, 410]);
+    });
+
+    it('persists cost estimates and detects changed plans without calling the provider on reads', async () => {
+      const event = await db.manager.save(
+        db.manager.create(PlanEventsEntity, {
+          tripId: trip.id,
+          title: 'Walk',
+          startDate: '2027-01-01',
+          endDate: '2027-01-01',
+          startTime: '10:00',
+          endTime: '11:00',
+          placeId: null,
+          placeLabelSnapshot: null,
+        }),
+      );
+      const path = `/trips/${trip.id}/days/2027-01-01/cost-estimate`;
+      await http().get(path).set(auth()).expect(404);
+      await http().post(path).set(auth(viewer)).expect(403);
+      const calculated = await http().post(path).set(auth()).expect(200);
+      expect(calculated.body.data).toMatchObject({ total: '12.30', isCurrent: true });
+      expect((await http().get(path).set(auth(viewer)).expect(200)).body.data.isCurrent).toBe(true);
+      expect(provider.estimate).toHaveBeenCalledOnce();
+      await db.manager.update(PlanEventsEntity, event.id, { description: 'Changed' });
+      expect((await http().get(path).set(auth()).expect(200)).body.data.isCurrent).toBe(false);
+      await http().post(path).set(auth()).expect(200);
+      expect(await db.manager.count(DayCostEstimatesEntity)).toBe(1);
+      expect(await db.manager.count(EventCostEstimatesEntity)).toBe(1);
+    });
+
+    it('rejects stale cost calculation results and does not overwrite the database', async () => {
+      const event = await db.manager.save(
+        db.manager.create(PlanEventsEntity, {
+          tripId: trip.id,
+          title: 'Walk',
+          startDate: '2027-01-01',
+          endDate: '2027-01-01',
+          startTime: '10:00',
+          endTime: '11:00',
+        }),
+      );
+      provider.estimate.mockImplementationOnce(async () => {
+        await db.manager.update(PlanEventsEntity, event.id, { title: 'Changed during estimate' });
+        return [{ eventId: event.id, amount: '10.00' }];
+      });
+      await http().post(`/trips/${trip.id}/days/2027-01-01/cost-estimate`).set(auth()).expect(409);
+      expect(await db.manager.count(DayCostEstimatesEntity)).toBe(0);
+    });
+  },
+);

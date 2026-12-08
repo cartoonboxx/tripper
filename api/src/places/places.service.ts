@@ -1,26 +1,55 @@
 import { Injectable } from '@nestjs/common';
-import { CreatePlaceDto } from './dto/create-place.dto.js';
-import { UpdatePlaceDto } from './dto/update-place.dto.js';
+import { DataSource } from 'typeorm';
+import { UsersService } from '../users/users.service.js';
+import { PlacesEntity } from './entities/place.entity.js';
 
 @Injectable()
 export class PlacesService {
-  create(createPlaceDto: CreatePlaceDto) {
-    return 'This action adds a new place';
-  }
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly usersService: UsersService,
+  ) {}
 
-  findAll() {
-    return `This action returns all places`;
-  }
+  async getPlaces(
+    userId: string,
+    search: string,
+    categoryId: string,
+    limit: number,
+    cursor: string,
+  ) {
+    const query = this.dataSource
+      .getRepository(PlacesEntity)
+      .createQueryBuilder('place')
+      .where('place.ownerId = :userId', { userId });
 
-  findOne(id: number) {
-    return `This action returns a #${id} place`;
-  }
+    if (search?.trim()) {
+      query.andWhere('place.name ILIKE :search', {
+        search: `%${search.trim()}%`,
+      });
+    }
 
-  update(id: number, updatePlaceDto: UpdatePlaceDto) {
-    return `This action updates a #${id} place`;
-  }
+    if (categoryId) {
+      query.andWhere('place.categoryId = :categoryId', { categoryId });
+    }
 
-  remove(id: number) {
-    return `This action removes a #${id} place`;
+    if (cursor) {
+      query.andWhere('place.id > :cursor', { cursor });
+    }
+
+    const places = await query
+      .orderBy('place.id', 'ASC')
+      .take(limit + 1)
+      .getMany();
+
+    const hasMore = places.length > limit;
+
+    const items = places.slice(0, limit);
+
+    return {
+      data: items,
+      meta: {
+        nextCursor: hasMore ? items[items.length - 1].id : null,
+      },
+    };
   }
 }

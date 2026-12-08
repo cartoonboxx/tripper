@@ -66,7 +66,7 @@ describe('API documentation and current Entity schema', () => {
   it('exports a self-contained proposed OpenAPI contract', () => {
     const spec = buildOpenApi()
     expect(spec.openapi).toBe('3.1.0')
-    expect(spec.info.description).toContain('пока не реализованы')
+    expect(spec.info.description).toContain('маршруты поездок и приглашения реализованы')
     expect(spec.paths['/auth/registration']?.post).toMatchObject({ security: [] })
     expect(spec.paths['/media']?.post).toMatchObject({
       responses: {
@@ -215,5 +215,14 @@ describe('API documentation and current Entity schema', () => {
     expect(sqlSchema).toContain('REFERENCES categories(id, domain) ON DELETE RESTRICT')
     expect(sqlSchema).toContain('CREATE TABLE event_cost_estimates')
     expect(sqlSchema).toContain('CHECK ("amount" >= 0)')
+  })
+  it('implements every documented trip and invitation route', () => {
+    const normalize = (path: string) => path.replace(/\{[^}]+\}|:[^/]+/g, ':id')
+    const actual = new Set(currentRoutes.map((route) => `${route.method} ${normalize(route.path)}`))
+    for (const endpoint of endpoints.filter((endpoint) =>
+      ['/trips', '/invitations'].includes(endpoint.group),
+    )) {
+      expect(actual.has(`${endpoint.method} ${normalize(endpoint.path)}`)).toBe(true)
+    }
   })
 })

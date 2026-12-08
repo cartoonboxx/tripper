@@ -8,6 +8,13 @@ import { EventCostEstimatesEntity } from './entities/event-cost-estimate.entity.
 import { Module } from '@nestjs/common';
 import { TripsService } from './trips.service.js';
 import { TripsController } from './trips.controller.js';
+import { TripExtrasController, InvitationsController } from './trip-extras.controller.js';
+import { TripExpensesService } from './trip-expenses.service.js';
+import { TripMembersService } from './trip-members.service.js';
+import { TripInvitationsService } from './trip-invitations.service.js';
+import { TripCostService } from './trip-cost.service.js';
+import { TripCostProvider } from './trip-cost.provider.js';
+import { InvitationsEntity } from '../users/entities/invitation.entity.js';
 import { SessionsModule } from '../sessions/sessions.module.js';
 
 @Module({
@@ -17,12 +24,20 @@ import { SessionsModule } from '../sessions/sessions.module.js';
       TripMembersEntity,
       PlanEventsEntity,
       ExpensesEntity,
+      InvitationsEntity,
       DayCostEstimatesEntity,
       EventCostEstimatesEntity,
     ]),
     SessionsModule,
   ],
-  controllers: [TripsController],
-  providers: [TripsService],
+  controllers: [TripsController, TripExtrasController, InvitationsController],
+  providers: [
+    TripsService,
+    TripExpensesService,
+    TripMembersService,
+    TripInvitationsService,
+    TripCostService,
+    TripCostProvider,
+  ],
 })
 export class TripsModule {}

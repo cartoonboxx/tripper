@@ -1280,7 +1280,7 @@ export const endpoints: ApiEndpoint[] = [
     path: '/trips/{tripId}/invitations',
     summary: 'Создать приглашение',
     description:
-      'Случайный токен вместо ID поездки. В БД хранится только хеш. Исходная ссылка возвращается при создании; QR строится на клиенте.',
+      'Случайный токен вместо ID поездки. В БД хранится только хеш. Исходная ссылка возвращается только при создании; QR строится на клиенте. База ссылки задаётся APP_PUBLIC_URL (в разработке http://localhost:5173). В production настройка обязательна.',
     access: 'Организатор',
     status: 201,
     requestSchema: 'InvitationCreate',
@@ -1345,7 +1345,7 @@ export const endpoints: ApiEndpoint[] = [
     path: '/invitations/{token}/accept',
     summary: 'Присоединиться к поездке',
     description:
-      'Авторизованный пользователь получает viewer. Уникальность trip_id + user_id исключает дубликаты; повторное принятие не расходует лимит. Токен, срок и счётчик проверяются атомарно.',
+      'Авторизованный пользователь получает viewer. Уникальность trip_id + user_id исключает дубликаты; повторное принятие действительного приглашения не расходует лимит и сохраняет текущую роль. Исчерпанный лимит для нового участника — 410. Токен, срок и счётчик проверяются атомарно.',
     access: 'Авторизованный пользователь',
     status: 200,
     responseSchema: 'TripResponse',
@@ -1370,7 +1370,7 @@ export const endpoints: ApiEndpoint[] = [
     path: '/trips/{tripId}/days/{day}/cost-estimate',
     summary: 'Получить сохранённую стоимость дня',
     description:
-      'Проект маршрута: возвращает последний результат и вычисляемый isCurrent; при отсутствии результата — 404.',
+      'Возвращает сохранённый результат и вычисляемый isCurrent по хешу актуальных событий и мест; при отсутствии результата — 404. Чтение не вызывает ИИ.',
     access: 'Участник поездки',
     status: 200,
     responseSchema: 'DayCostEstimateResponse',
@@ -1404,7 +1404,7 @@ export const endpoints: ApiEndpoint[] = [
     path: '/trips/{tripId}/days/{day}/cost-estimate',
     summary: 'Рассчитать стоимость дня',
     description:
-      'Проект маршрута: берёт события из БД, рассчитывает суммы в RUB на одного человека и атомарно сохраняет day_cost_estimates и event_cost_estimates. Обновляет calculatedAt и inputHash. Советы и оценки темпа дня в этот контракт не входят.',
+      'Берёт события из БД и вызывает Cloudflare Workers AI для приблизительной оценки в RUB на одного человека. Атомарно сохраняет day_cost_estimates и event_cost_estimates, обновляет calculatedAt и inputHash. Без ключей сервера — 503, некорректный ответ провайдера — 502, изменение плана во время расчёта — 409. Пустой день даёт 0.00 без запроса к ИИ.',
     access: 'Организатор',
     status: 200,
     responseSchema: 'DayCostEstimateResponse',
@@ -3047,7 +3047,7 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
       },
       amount: {
         type: 'string',
-        pattern: '^[0-9]+(\\.[0-9]{1,2})?$',
+        pattern: '^(?=.*[1-9])(?:0|[1-9][0-9]{0,11})(\\.[0-9]{1,2})?$',
         description: 'Положительная сумма; ноль отклоняется сервисом и CHECK в БД.',
       },
       currency: {
@@ -3078,7 +3078,7 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
       },
       amount: {
         type: 'string',
-        pattern: '^[0-9]+(\\.[0-9]{1,2})?$',
+        pattern: '^(?=.*[1-9])(?:0|[1-9][0-9]{0,11})(\\.[0-9]{1,2})?$',
         description: 'Положительная сумма; ноль отклоняется сервисом и CHECK в БД.',
       },
       currency: {
@@ -3117,7 +3117,7 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
       },
       amount: {
         type: 'string',
-        pattern: '^[0-9]+(\\.[0-9]{1,2})?$',
+        pattern: '^(?=.*[1-9])(?:0|[1-9][0-9]{0,11})(\\.[0-9]{1,2})?$',
         description: 'Положительная сумма; ноль отклоняется сервисом и CHECK в БД.',
       },
       currency: {
@@ -3761,7 +3761,7 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
       },
       amount: {
         type: 'string',
-        pattern: '^[0-9]+(\\.[0-9]{1,2})?$',
+        pattern: '^(?=.*[1-9])(?:0|[1-9][0-9]{0,11})(\\.[0-9]{1,2})?$',
         description: 'Точное десятичное значение в рублях.',
       },
     },
@@ -3810,7 +3810,7 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
       },
       total: {
         type: 'string',
-        pattern: '^[0-9]+(\\.[0-9]{1,2})?$',
+        pattern: '^(?=.*[1-9])(?:0|[1-9][0-9]{0,11})(\\.[0-9]{1,2})?$',
         description: 'Точное десятичное значение в рублях.',
       },
       isCurrent: {
@@ -3928,11 +3928,11 @@ export const permissions = [
 export const overviewNotes = [
   {
     title: 'Что уже реализовано',
-    text: 'В api/ создан NestJS-сервер с TypeORM и 14 Entity PostgreSQL. Таблицы ниже соответствуют текущим моделям, включая ограничения и правила удаления. Фронтенд пока хранит основные данные в Pinia/localStorage.',
+    text: 'В api/ создан NestJS-сервер с TypeORM и 13 Entity PostgreSQL. Таблицы ниже соответствуют текущим моделям, включая ограничения и правила удаления. Фронтенд пока хранит основные данные в Pinia/localStorage.',
   },
   {
-    title: 'HTTP-контракт пока проект',
-    text: 'Маршруты /api/v1 ниже описывают целевой контракт для текущих моделей. Бизнес-CRUD, сессии, CSRF и проверки прав ещё не реализованы. Фактические пути контроллеров и статусы показаны отдельно во вкладке API. Наличие Entity не означает готовность API.',
+    title: 'Готовность HTTP API',
+    text: 'Маршруты /api/v1 ниже описывают целевой контракт для текущих моделей. Реализованы сессии, CSRF, профиль, все маршруты /trips и принятие приглашений. Места, категории, чек-листы и медиа пока содержат заглушки. Фактические пути контроллеров и статусы показаны отдельно во вкладке API. Наличие Entity не означает готовность API.',
   },
   {
     title: 'Даты и фотографии',
