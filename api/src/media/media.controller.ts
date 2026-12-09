@@ -1,34 +1,21 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
-import { MediaService } from './media.service.js';
+import { Body, Controller, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { MediaService, MAX_PHOTO_SIZE } from './media.service.js';
+import type { UploadedPhoto } from './media.service.js';
+import { SessionGuard } from '../sessions/session.guard.js';
+import { CsrfGuard } from '../sessions/scrf.guard.js';
 import { CreateMediaDto } from './dto/create-media.dto.js';
-import { UpdateMediaDto } from './dto/update-media.dto.js';
 
 @Controller('media')
+@UseGuards(SessionGuard, CsrfGuard)
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
   @Post()
-  create(@Body() createMediaDto: CreateMediaDto) {
-    return this.mediaService.create(createMediaDto);
-  }
-
-  @Get()
-  findAll() {
-    return this.mediaService.findAll();
-  }
-
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.mediaService.findOne(+id);
-  }
-
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateMediaDto: UpdateMediaDto) {
-    return this.mediaService.update(+id, updateMediaDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.mediaService.remove(+id);
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_PHOTO_SIZE, files: 1, fields: 0 } }),
+  )
+  upload(@UploadedFile() file: UploadedPhoto | undefined, @Body() _body: CreateMediaDto) {
+    return this.mediaService.upload(file);
   }
 }

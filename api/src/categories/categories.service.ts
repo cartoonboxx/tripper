@@ -1,26 +1,98 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { DataSource, IsNull, MoreThan, QueryFailedError } from 'typeorm';
+import { isUUID } from 'class-validator';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
-import { UpdateCategoryDto } from './dto/update-category.dto.js';
+import { GetCategoriesQueryDto } from './dto/get-categories-query.dto.js';
+import { CategoriesEntity } from './entities/category.entity.js';
 
 @Injectable()
 export class CategoriesService {
-  create(createCategoryDto: CreateCategoryDto) {
-    return 'This action adds a new category';
+  constructor(private readonly dataSource: DataSource) {}
+
+  private categoryData(category: CategoriesEntity) {
+    return {
+      id: category.id,
+      ownerId: category.ownerId,
+      domain: category.domain,
+      name: category.name,
+      isActive: category.isActive,
+    };
   }
 
-  findAll() {
-    return `This action returns all categories`;
+  async create(userId: string, dto: CreateCategoryDto) {
+    const repo = this.dataSource.getRepository(CategoriesEntity);
+    try {
+      const category = await repo.save(
+        repo.create({ ownerId: userId, domain: dto.domain, name: dto.name, isActive: true }),
+      );
+      return { data: this.categoryData(category) };
+    } catch (error) {
+      if (error instanceof QueryFailedError) {
+        const driverError = error.driverError as { code?: string; constraint?: string };
+        if (driverError.code === '23505' && driverError.constraint === 'categories_owner_unique') {
+          throw new ConflictException('Категория с таким названием уже существует');
+        }
+      }
+      throw error;
+    }
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} category`;
+  async findAll(userId: string, query: GetCategoriesQueryDto) {
+    let cursor: string | undefined;
+    if (query.cursor !== undefined) {
+      try {
+        if (!/^[A-Za-z0-9_-]+$/.test(query.cursor)) throw new Error();
+        const parsed: unknown = JSON.parse(Buffer.from(query.cursor, 'base64url').toString('utf8'));
+        if (!parsed || typeof parsed !== 'object') throw new Error();
+        const value = parsed as Record<string, unknown>;
+        if (
+          typeof value.id !== 'string' ||
+          !isUUID(value.id) ||
+          value.domain !== (query.domain ?? null)
+        )
+          throw new Error();
+        cursor = value.id;
+      } catch {
+        throw new UnprocessableEntityException('Некорректный курсор');
+      }
+    }
+    const limit = query.limit ?? 50;
+    const filters = {
+      isActive: true,
+      ...(query.domain ? { domain: query.domain } : {}),
+      ...(cursor ? { id: MoreThan(cursor) } : {}),
+    };
+    const rows = await this.dataSource.getRepository(CategoriesEntity).find({
+      where: [
+        { ...filters, ownerId: IsNull() },
+        { ...filters, ownerId: userId },
+      ],
+      order: { id: 'ASC' },
+      take: limit + 1,
+    });
+    const page = rows.slice(0, limit);
+    return {
+      data: page.map((category) => this.categoryData(category)),
+      meta: {
+        nextCursor:
+          rows.length > limit
+            ? Buffer.from(
+                JSON.stringify({ id: page[page.length - 1].id, domain: query.domain ?? null }),
+              ).toString('base64url')
+            : null,
+      },
+    };
   }
 
-  update(id: number, updateCategoryDto: UpdateCategoryDto) {
-    return `This action updates a #${id} category`;
-  }
-
-  remove(id: number) {
-    return `This action removes a #${id} category`;
+  async remove(userId: string, id: string): Promise<void> {
+    const result = await this.dataSource
+      .getRepository(CategoriesEntity)
+      .update({ id, ownerId: userId }, { isActive: false });
+    if (!result.affected) throw new NotFoundException('Категория не найдена');
   }
 }

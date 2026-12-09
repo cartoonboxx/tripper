@@ -1,18 +1,46 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { MediaService } from './media.service.js';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, basename } from 'node:path';
+import { MediaService, MAX_PHOTO_SIZE } from './media.service.js';
+
+export const png = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/l8AAAAASUVORK5CYII=',
+  'base64',
+);
+let directory: string;
+beforeEach(async () => {
+  directory = await mkdtemp(join(tmpdir(), 'tripper-media-'));
+  vi.stubEnv('PHOTOS_DIRECTORY', directory);
+});
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await rm(directory, { recursive: true, force: true });
+});
 
 describe('MediaService', () => {
-  let service: MediaService;
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [MediaService],
-    }).compile();
-
-    service = module.get<MediaService>(MediaService);
+  it('stores a detected photo with a unique filename', async () => {
+    const service = new MediaService();
+    const result = await service.upload({ buffer: png, mimetype: 'text/plain', size: png.length });
+    expect(result.data.photo).toMatch(/^\/photos\/[\da-f-]+\.png$/);
+    expect(await readFile(join(directory, basename(result.data.photo)))).toEqual(png);
+    const second = await service.upload({ buffer: png, mimetype: 'image/png', size: png.length });
+    expect(second.data.photo).not.toBe(result.data.photo);
   });
-
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+  it.each([
+    undefined,
+    { buffer: Buffer.alloc(0), mimetype: 'image/png', size: 0 },
+    { buffer: Buffer.from('<svg></svg>'), mimetype: 'image/png', size: 11 },
+  ])('rejects missing and invalid photos %j', async (file) => {
+    await expect(new MediaService().upload(file)).rejects.toMatchObject({ status: 422 });
+    expect(await readdir(directory)).toEqual([]);
+  });
+  it('rejects oversized buffers', async () => {
+    await expect(
+      new MediaService().upload({
+        buffer: Buffer.alloc(MAX_PHOTO_SIZE + 1),
+        mimetype: 'image/png',
+        size: 1,
+      }),
+    ).rejects.toMatchObject({ status: 422 });
   });
 });

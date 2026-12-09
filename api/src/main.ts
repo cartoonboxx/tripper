@@ -1,3 +1,5 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { photosDirectory } from './media/media.service.js';
 import { NestFactory } from '@nestjs/core';
 import { AppModule, ObserveInstrument } from './app.module.js';
 import { UnprocessableEntityException, ValidationPipe, VersioningType } from '@nestjs/common';
@@ -6,7 +8,7 @@ import cookieParser from 'cookie-parser';
 import { NextFunction, Request, Response } from 'express';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     instrument: ObserveInstrument,
   });
 
@@ -14,6 +16,8 @@ async function bootstrap() {
     response.setHeader('Cache-Control', 'no-store');
     next();
   });
+
+  app.useStaticAssets(photosDirectory(), { prefix: '/photos/', dotfiles: 'deny', index: false });
 
   app.useGlobalPipes(
     new ValidationPipe({

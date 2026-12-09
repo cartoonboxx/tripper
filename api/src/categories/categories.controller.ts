@@ -1,34 +1,37 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Delete,
+  Query,
+  Req,
+  ParseUUIDPipe,
+  HttpCode,
+} from '@nestjs/common';
+import type { AuthenticatedRequest } from '../types/authenticated-request.js';
 import { CategoriesService } from './categories.service.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
-import { UpdateCategoryDto } from './dto/update-category.dto.js';
+import { GetCategoriesQueryDto } from './dto/get-categories-query.dto.js';
 
 @Controller('categories')
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
   @Post()
-  create(@Body() createCategoryDto: CreateCategoryDto) {
-    return this.categoriesService.create(createCategoryDto);
+  create(@Req() req: AuthenticatedRequest, @Body() dto: CreateCategoryDto) {
+    return this.categoriesService.create(req.user.id, dto);
   }
 
   @Get()
-  findAll() {
-    return this.categoriesService.findAll();
+  findAll(@Req() req: AuthenticatedRequest, @Query() query: GetCategoriesQueryDto) {
+    return this.categoriesService.findAll(req.user.id, query);
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.categoriesService.findOne(+id);
-  }
-
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateCategoryDto: UpdateCategoryDto) {
-    return this.categoriesService.update(+id, updateCategoryDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.categoriesService.remove(+id);
+  @Delete(':categoryId')
+  @HttpCode(204)
+  async remove(@Req() req: AuthenticatedRequest, @Param('categoryId', ParseUUIDPipe) id: string) {
+    await this.categoriesService.remove(req.user.id, id);
   }
 }
