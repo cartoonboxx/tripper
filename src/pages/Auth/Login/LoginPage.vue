@@ -6,7 +6,7 @@
       level="h1"
       :class="style.authHeading" />
     <form
-      @submit.prevent="submit"
+      @submit.prevent
       :class="sharedStyle.formStack">
       <Input
         v-model="email"
@@ -31,7 +31,7 @@
       <Button
         type="submit"
         size="lg"
-        :disabled="submitting">
+        disabled>
         Войти
         <PhArrowRight :size="17" />
       </Button>
@@ -49,7 +49,6 @@ import AuthLayout from '@/components/auth/AuthLayout/AuthLayout.vue'
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import { Input, Button } from '@/components/ui'
 import { useTravelStore } from '@/stores/travel'
-import { verifyPassword } from '@/utils/password'
 import sharedStyle from '@/styles/shared.module.scss'
 import style from '@/components/auth/AuthLayout/AuthLayout.module.scss'
 
@@ -68,46 +67,12 @@ export default defineComponent({
   },
   computed: {
     usesUsername(): boolean {
-      return Boolean(this.store.passwordCredential && !this.store.profile.email.trim())
+      return false
     },
     store(): ReturnType<typeof useTravelStore> {
       return useTravelStore()
     },
   },
-  methods: {
-    async submit() {
-      if (this.submitting) return
-      this.error = ''
-      if (this.password.length < 8) {
-        this.error = 'Пароль должен содержать не менее 8 символов.'
-        return
-      }
-      const email = this.email.trim()
-      const expectedLogin = this.usesUsername ? this.store.profile.name : this.store.profile.email
-      const password = this.password
-      this.submitting = true
-      try {
-        if (
-          this.store.passwordCredential &&
-          (email.toLowerCase() !== expectedLogin.trim().toLowerCase() ||
-            !(await verifyPassword(password, this.store.passwordCredential)))
-        ) {
-          this.error = this.usesUsername
-            ? 'Неверное имя пользователя или пароль.'
-            : 'Неверная электронная почта или пароль.'
-          return
-        }
-        if (!this.usesUsername) this.store.profile.email = email
-        this.store.session = true
-        this.password = ''
-        this.store.notify('С возвращением!')
-        this.$router.push('/')
-      } catch {
-        this.error = 'Не удалось выполнить вход. Попробуйте ещё раз.'
-      } finally {
-        this.submitting = false
-      }
-    },
-  },
+  methods: {},
 })
 </script>

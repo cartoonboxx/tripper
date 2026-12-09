@@ -4,7 +4,7 @@
     :title="event ? 'Редактирование' : 'Добавление'"
     @close="$emit('close')">
     <form
-      @submit.prevent="save"
+      @submit.prevent
       :class="sharedStyle.formStack">
       <Input
         v-model="form.title"
@@ -39,14 +39,13 @@
         label="Описание"
         placeholder="Билеты, заметки, важные детали…" />
       <PhotoUpload
+        disabled
         label="Фото события"
         preview-alt="Фото события"
         :image="selectedPlace?.image || form.image"
         :readonly="!!selectedPlace?.image"
         :loading="imageLoading"
-        :error="selectedPlace?.image ? '' : imageError"
-        @upload="uploadPhoto"
-        @remove="setPhoto('')" />
+        :error="selectedPlace?.image ? '' : imageError" />
       <p
         v-if="selectedPlace?.image"
         :class="sharedStyle.formHelp">
@@ -65,7 +64,7 @@
         </Button>
         <Button
           type="submit"
-          :disabled="imageLoading">
+          disabled>
           {{ event ? 'Сохранить' : 'Добавить' }}
         </Button>
       </div>
@@ -143,69 +142,6 @@ export default defineComponent({
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.form.start)) return
       const hour = (Number(this.form.start.slice(0, 2)) + 1) % 24
       this.form.end = `${String(hour).padStart(2, '0')}:${this.form.start.slice(3)}`
-    },
-    setPhoto(image: string) {
-      this.photoRequest += 1
-      this.imageLoading = false
-      this.imageError = ''
-      this.form.image = image
-    },
-    uploadPhoto(event: Event) {
-      const input = event.target as HTMLInputElement
-      const file = input.files?.[0]
-      input.value = ''
-      if (!file) return
-      const request = ++this.photoRequest
-      this.imageLoading = false
-      this.imageError = ''
-      if (
-        !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-        file.size > 1024 * 1024
-      ) {
-        this.imageError = 'Выберите JPG, PNG или WebP размером до 1 МБ.'
-        return
-      }
-      this.imageLoading = true
-      const reader = new FileReader()
-      const fail = () => {
-        if (request !== this.photoRequest) return
-        this.imageLoading = false
-        this.imageError = 'Не удалось открыть изображение. Попробуйте другой файл.'
-      }
-      reader.onerror = fail
-      reader.onload = () => {
-        if (request !== this.photoRequest) return
-        const image = new Image()
-        image.onerror = fail
-        image.onload = () => {
-          if (request !== this.photoRequest) return
-          this.form.image = String(reader.result)
-          this.imageLoading = false
-        }
-        image.src = String(reader.result)
-      }
-      reader.readAsDataURL(file)
-    },
-    save() {
-      if (!this.store.editable(this.tripId) || this.imageLoading) return
-      if (this.form.end <= this.form.start && !this.endsNextDay) {
-        this.error = 'Время окончания должно быть позже начала.'
-        return
-      }
-      if (!this.trip || this.form.day < this.trip.start || this.form.day > this.trip.end) {
-        this.error = 'Выберите дату в пределах поездки.'
-        return
-      }
-      const place = this.selectedPlace
-      this.form.place =
-        place?.name || (this.selectedPlaceId === 'legacy' ? this.event?.place || '' : '')
-      const values = { ...this.form, placeId: place?.id }
-      if (this.event) {
-        const current = this.store.events.find((event) => event.id === this.event?.id)
-        if (current) Object.assign(current, values)
-      } else this.store.events.push({ ...values, id: crypto.randomUUID(), tripId: this.tripId })
-      this.store.notify(this.event ? 'Событие обновлено' : 'Событие добавлено')
-      this.$emit('close')
     },
   },
   watch: {

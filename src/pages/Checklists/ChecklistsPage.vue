@@ -98,7 +98,6 @@
           <div
             v-for="item in displayedItems"
             :key="item.id"
-            :ref="(element) => setItemCard(item.id, element)"
             :class="[style.itemSlot, draggedItemId === item.id && style.isPlaceholder]"
             :style="draggedItemId === item.id ? { height: `${dragHeight}px` } : undefined">
             <div
@@ -107,22 +106,18 @@
                 canReorder && style.isMovable,
                 draggedItemId === item.id && style.isDragging,
               ]"
-              :style="draggedItemId === item.id ? draggedCardStyle : undefined"
-              @pointerdown="startPointer($event, item)"
-              @click.capture="suppressDragClick"
-              @contextmenu="preventReorderMenu"
-              @dragstart.prevent>
+              :style="draggedItemId === item.id ? draggedCardStyle : undefined">
               <button
+                disabled
                 v-if="canReorder"
                 type="button"
-                :class="style.dragHandle"
-                @keydown="moveItemByKey($event, item)">
+                :class="style.dragHandle">
                 <PhDotsSixVertical :size="18" />
                 <span :class="style.handleLabel">Переместить {{ item.title }}</span>
               </button>
               <Checkbox
-                v-model="item.checked"
-                :disabled="!canManage"
+                :model-value="item.checked"
+                disabled
                 :label="item.title" />
               <Button
                 v-if="!attachedOnly && canManage"
@@ -132,10 +127,10 @@
                 <PhPencilSimple :size="16" />
               </Button>
               <Button
+                disabled
                 v-if="!attachedOnly && canManage"
                 variant="ghost"
-                icon-only
-                @click="removeItem(item)">
+                icon-only>
                 <PhX :size="16" />
               </Button>
             </div>
@@ -152,7 +147,7 @@
         </p>
         <form
           v-if="!attachedOnly && canManage"
-          @submit.prevent="addItem"
+          @submit.prevent
           :class="style.addItemForm">
           <Input
             :class="style.input"
@@ -161,6 +156,7 @@
             size="sm"
             required />
           <Button
+            disabled
             type="submit"
             variant="ghost"
             icon-only>
@@ -203,7 +199,7 @@
       @close="attaching = false">
       <form
         v-if="checklistOptions.length"
-        @submit.prevent="attach"
+        @submit.prevent
         :class="sharedStyle.formStack">
         <Select
           v-model="sourceChecklist"
@@ -222,7 +218,7 @@
           </Button>
           <Button
             type="submit"
-            :disabled="!checklistSource">
+            disabled>
             Прикрепить
           </Button>
         </div>
@@ -240,7 +236,7 @@
       title="Новый чек-лист"
       @close="creating = false">
       <form
-        @submit.prevent="create"
+        @submit.prevent
         :class="sharedStyle.formStack">
         <Input
           v-model="title"
@@ -262,7 +258,7 @@
           </Button>
           <Button
             type="submit"
-            :disabled="!title.trim()">
+            disabled>
             Создать
           </Button>
         </div>
@@ -273,7 +269,7 @@
       title="Добавить чек-лист в поездку"
       @close="addingToTrip = false">
       <form
-        @submit.prevent="addToTrip"
+        @submit.prevent
         :class="sharedStyle.formStack">
         <p :class="sharedStyle.subtle">
           «{{ active?.title }}» будет скопирован в выбранную поездку с неотмеченными пунктами.
@@ -292,7 +288,7 @@
           </Button>
           <Button
             type="submit"
-            :disabled="!targetTrip">
+            disabled>
             Добавить
           </Button>
         </div>
@@ -303,7 +299,7 @@
       title="Изменить название чек-листа"
       @close="editingChecklistId = ''">
       <form
-        @submit.prevent="saveTitleChecklist"
+        @submit.prevent
         :class="sharedStyle.formStack">
         <Input
           v-model="editChecklistTitle"
@@ -317,7 +313,7 @@
           </Button>
           <Button
             type="submit"
-            :disabled="!editChecklistTitle.trim()">
+            disabled>
             Сохранить
           </Button>
         </div>
@@ -328,7 +324,7 @@
       title="Изменить пункт"
       @close="editingItem = undefined">
       <form
-        @submit.prevent="saveItem"
+        @submit.prevent
         :class="sharedStyle.formStack">
         <Input
           v-model="editTitle"
@@ -342,7 +338,7 @@
           </Button>
           <Button
             type="submit"
-            :disabled="!editTitle.trim()">
+            disabled>
             Сохранить
           </Button>
         </div>
@@ -362,8 +358,8 @@
           Отмена
         </Button>
         <Button
-          variant="danger"
-          @click="removeList">
+          disabled
+          variant="danger">
           Удалить
         </Button>
       </div>
@@ -517,157 +513,9 @@ export default defineComponent({
       return Math.round((this.done / (this.active?.items.length || 1)) * 100)
     },
   },
-  mounted() {
-    window.addEventListener('pointermove', this.movePointer)
-    window.addEventListener('pointerup', this.finishPointer)
-    window.addEventListener('pointercancel', this.cancelPointer)
-    window.addEventListener('blur', this.cancelReorder)
-    window.addEventListener('keydown', this.cancelByKey)
-  },
-  beforeUnmount() {
-    this.cancelReorder()
-    window.removeEventListener('pointermove', this.movePointer)
-    window.removeEventListener('pointerup', this.finishPointer)
-    window.removeEventListener('pointercancel', this.cancelPointer)
-    window.removeEventListener('blur', this.cancelReorder)
-    window.removeEventListener('keydown', this.cancelByKey)
-  },
-  watch: {
-    active(current, previous) {
-      if (current?.id !== previous?.id) this.cancelReorder()
-    },
-    itemIds() {
-      this.cancelReorder()
-    },
-    canReorder(allowed: boolean) {
-      if (!allowed) this.cancelReorder()
-    },
-  },
-  methods: {
-    setItemCard(id: string, element: unknown) {
-      if (element instanceof HTMLElement) this.itemCards.set(id, element)
-      else this.itemCards.delete(id)
-    },
-    startPointer(pointer: PointerEvent, item: ChecklistItem) {
-      if (!this.canReorder || pointer.button !== 0 || !pointer.isPrimary || this.heldItemId) return
-      const target = pointer.target
-      if (!(target instanceof Element)) return
-      const handle = target.closest(`.${style.dragHandle}`)
-      if (!handle && (pointer.pointerType !== 'mouse' || target.closest('button, input, a'))) return
-      this.startReorder(item, pointer.clientX, pointer.clientY)
-      this.pointerId = pointer.pointerId
-    },
-    startReorder(item: ChecklistItem, x: number, y: number) {
-      this.cancelReorder()
-      this.heldItemId = item.id
-      this.pressX = this.dragX = x
-      this.pressY = this.dragY = y
-      this.pressTimer = setTimeout(() => {
-        const card = this.itemCards.get(item.id)
-        if (!card) return this.cancelReorder()
-        const bounds = card.getBoundingClientRect()
-        this.dragWidth = bounds.width
-        this.dragHeight = bounds.height
-        this.dragOffsetX = this.dragX - bounds.left
-        this.dragOffsetY = this.dragY - bounds.top
-        this.previewIds = this.itemIds.slice()
-        this.draggedItemId = item.id
-        this.suppressClickUntil = Number.POSITIVE_INFINITY
-        window.getSelection()?.removeAllRanges()
-        this.animateReorder()
-      }, 350)
-    },
-    movePointer(pointer: PointerEvent) {
-      if (pointer.pointerId !== this.pointerId) return
-      this.moveReorder(pointer.clientX, pointer.clientY)
-    },
-    moveReorder(x: number, y: number) {
-      if (!this.heldItemId) return
-      this.dragX = x
-      this.dragY = y
-      if (!this.draggedItemId) {
-        if (Math.hypot(x - this.pressX, y - this.pressY) > 8) this.cancelReorder()
-        return
-      }
-      this.updateDropTarget()
-    },
-    updateDropTarget() {
-      const remaining = this.previewIds.filter((id) => id !== this.draggedItemId)
-      let targetIndex = remaining.length
-      for (let index = 0; index < remaining.length; index++) {
-        const card = this.itemCards.get(remaining[index]!)
-        if (!card) continue
-        const bounds = card.getBoundingClientRect()
-        if (this.dragY < bounds.top + bounds.height / 2) {
-          targetIndex = index
-          break
-        }
-      }
-      const currentIndex = this.previewIds.indexOf(this.draggedItemId)
-      if (currentIndex === targetIndex) return
-      remaining.splice(targetIndex, 0, this.draggedItemId)
-      this.previewIds = remaining
-    },
-    animateReorder() {
-      if (!this.draggedItemId) return
-      const edge = 80
-      const bottom = window.innerHeight - (window.innerWidth <= 900 ? 96 : 0)
-      if (this.dragY < edge) window.scrollBy(0, -12)
-      else if (this.dragY > bottom - edge) window.scrollBy(0, 12)
-      this.updateDropTarget()
-      this.scrollFrame = requestAnimationFrame(this.animateReorder)
-    },
-    finishPointer(pointer: PointerEvent) {
-      if (pointer.pointerId === this.pointerId) this.finishReorder()
-    },
-    cancelPointer(pointer: PointerEvent) {
-      if (pointer.pointerId === this.pointerId) this.cancelReorder()
-    },
-    finishReorder() {
-      if (this.draggedItemId && this.canReorder && this.active) {
-        const byId = new Map(this.active.items.map((item) => [item.id, item]))
-        const items = this.previewIds
-          .map((id) => byId.get(id))
-          .filter((item): item is ChecklistItem => !!item)
-        if (items.length === this.active.items.length) this.active.items = items
-      }
-      this.cancelReorder()
-    },
-    moveItemByKey(key: KeyboardEvent, item: ChecklistItem) {
-      if (!this.canReorder || !this.active || !['ArrowUp', 'ArrowDown'].includes(key.key)) return
-      key.preventDefault()
-      this.cancelReorder()
-      const items = [...this.active.items]
-      const index = items.findIndex((current) => current.id === item.id)
-      const target = index + (key.key === 'ArrowUp' ? -1 : 1)
-      if (index < 0 || target < 0 || target >= items.length) return
-      items.splice(index, 1)
-      items.splice(target, 0, item)
-      this.active.items = items
-    },
-    cancelReorder() {
-      if (this.pressTimer) clearTimeout(this.pressTimer)
-      if (this.scrollFrame !== null) cancelAnimationFrame(this.scrollFrame)
-      if (this.draggedItemId) this.suppressClickUntil = Date.now() + 400
-      this.pressTimer = null
-      this.scrollFrame = null
-      this.heldItemId = this.draggedItemId = ''
-      this.previewIds = []
-      this.pointerId = null
-    },
-    cancelByKey(key: KeyboardEvent) {
-      if (key.key === 'Escape') this.cancelReorder()
-    },
-    suppressDragClick(click: MouseEvent) {
-      if (Date.now() < this.suppressClickUntil) {
-        click.preventDefault()
-        click.stopPropagation()
-      }
-    },
-    preventReorderMenu(menu: MouseEvent) {
-      if (this.heldItemId || this.draggedItemId) menu.preventDefault()
-    },
 
+  watch: {},
+  methods: {
     completedCount(items: ChecklistItem[]) {
       return items.filter((item) => item.checked).length
     },
@@ -682,83 +530,17 @@ export default defineComponent({
       this.sourceChecklist = this.checklistOptions[0]?.value || ''
       this.attaching = true
     },
-    attach() {
-      if (!this.canAttach || !this.attaching) return
-      const id = this.store.copyChecklistToTrip(this.sourceChecklist, this.tripId)
-      if (!id) return
-      this.selected = id
-      this.attaching = false
-      this.store.notify('Чек-лист прикреплён к поездке')
-    },
-    saveItem() {
-      if (!this.canManage || !this.editTitle.trim()) return
-      if (this.editingItem) this.editingItem.title = this.editTitle.trim()
-      this.editingItem = undefined
-    },
-    removeItem(item: ChecklistItem) {
-      if (!this.active || !this.canManage) return
-      this.active.items = this.active.items.filter((current) => current.id !== item.id)
-    },
-    create() {
-      if (!this.canManage || !this.title.trim()) return
-      const tripId = this.tripId
-      const id = crypto.randomUUID()
-      this.store.checklists.push({
-        id,
-        title: this.title.trim(),
-        tripId,
-        items: [],
-      })
-      this.selected = id
-      this.creating = false
-      this.title = ''
-      this.store.notify(tripId ? 'Чек-лист создан в поездке' : 'Чек-лист создан')
-    },
-    addToTrip() {
-      if (
-        !this.active ||
-        this.active.tripId ||
-        !this.availableTrips.some((trip) => trip.value === this.targetTrip)
-      )
-        return
-      const id = this.store.copyChecklistToTrip(this.active.id, this.targetTrip)
-      if (!id) return
-      this.addingToTrip = false
-      this.store.notify('Чек-лист добавлен в поездку')
-    },
-    addItem() {
-      if (!this.newItem.trim() || !this.active || !this.canManage) return
-      this.active.items.push({
-        id: crypto.randomUUID(),
-        title: this.newItem.trim(),
-        checked: false,
-      })
-      this.newItem = ''
-    },
+
     startEditTitleChecklist() {
       if (!this.canManage || this.attachedOnly || !this.active) return
       this.editingChecklistId = this.active.id
       this.editChecklistTitle = this.active.title
     },
-    saveTitleChecklist() {
-      if (!this.canManage || this.attachedOnly || !this.editChecklistTitle.trim()) return
-      const checklist = this.lists.find((list) => list.id === this.editingChecklistId)
-      if (!checklist) return
-      checklist.title = this.editChecklistTitle.trim()
-      this.editingChecklistId = ''
-      this.store.notify('Название чек-листа сохранено')
-    },
+
     startEdit(item: ChecklistItem) {
       if (!this.canManage) return
       this.editingItem = item
       this.editTitle = item.title
-    },
-    removeList() {
-      if (!this.canManage) return
-      this.store.checklists = this.store.checklists.filter((c) => c.id !== this.active?.id)
-      this.deleting = false
-      this.selected = ''
-      this.store.notify('Чек-лист удалён')
     },
   },
 })

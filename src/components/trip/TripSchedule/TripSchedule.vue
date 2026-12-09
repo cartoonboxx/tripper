@@ -62,7 +62,6 @@
           <div
             v-for="event in displayedEvents"
             :key="event.id"
-            :ref="(element) => setEventCard(event.id, element)"
             :class="[style.eventSlot, draggedEventId === event.id && style.isPlaceholder]"
             :style="draggedEventId === event.id ? { height: `${dragHeight}px` } : undefined">
             <article
@@ -71,11 +70,7 @@
                 canEdit && events.length > 1 && style.isMovable,
                 draggedEventId === event.id && style.isDragging,
               ]"
-              :style="draggedEventId === event.id ? draggedCardStyle : undefined"
-              @pointerdown="startPointer($event, event)"
-              @click.capture="suppressDragClick"
-              @contextmenu="preventReorderMenu"
-              @dragstart.prevent>
+              :style="draggedEventId === event.id ? draggedCardStyle : undefined">
               <div :class="style.eventTime">
                 <strong>{{ event.start }}</strong>
                 <span>{{ event.end }}</span>
@@ -232,8 +227,8 @@
           Отмена
         </Button>
         <Button
-          variant="danger"
-          @click="remove">
+          disabled
+          variant="danger">
           Удалить
         </Button>
       </div>
@@ -369,140 +364,8 @@ export default defineComponent({
         .sort((a, b) => a.start.localeCompare(b.start))
     },
   },
-  mounted() {
-    window.addEventListener('pointermove', this.movePointer)
-    window.addEventListener('pointerup', this.finishPointer)
-    window.addEventListener('pointercancel', this.cancelPointer)
-    window.addEventListener('blur', this.cancelReorder)
-    window.addEventListener('keydown', this.cancelByKey)
-  },
-  beforeUnmount() {
-    this.cancelReorder()
-    window.removeEventListener('pointermove', this.movePointer)
-    window.removeEventListener('pointerup', this.finishPointer)
-    window.removeEventListener('pointercancel', this.cancelPointer)
-    window.removeEventListener('blur', this.cancelReorder)
-    window.removeEventListener('keydown', this.cancelByKey)
-  },
+
   methods: {
-    setEventCard(id: string, element: unknown) {
-      if (element instanceof HTMLElement) this.eventCards.set(id, element)
-      else this.eventCards.delete(id)
-    },
-    canStartReorder(target: EventTarget | null) {
-      return (
-        this.canEdit &&
-        this.events.length > 1 &&
-        target instanceof Element &&
-        !target.closest(`.${style.eventActions}`)
-      )
-    },
-    startPointer(pointer: PointerEvent, event: PlanEvent) {
-      if (
-        pointer.pointerType !== 'mouse' ||
-        pointer.button !== 0 ||
-        !pointer.isPrimary ||
-        !this.canStartReorder(pointer.target)
-      )
-        return
-      this.startReorder(event, pointer.clientX, pointer.clientY)
-      this.pointerId = pointer.pointerId
-    },
-    startReorder(event: PlanEvent, x: number, y: number) {
-      this.cancelReorder()
-      this.heldEventId = event.id
-      this.pressX = this.dragX = x
-      this.pressY = this.dragY = y
-      this.pressTimer = setTimeout(() => {
-        const card = this.eventCards.get(event.id)
-        if (!card) return this.cancelReorder()
-        const bounds = card.getBoundingClientRect()
-        this.dragWidth = bounds.width
-        this.dragHeight = bounds.height
-        this.dragOffsetX = this.dragX - bounds.left
-        this.dragOffsetY = this.dragY - bounds.top
-        this.previewIds = this.events.map((item) => item.id)
-        this.draggedEventId = event.id
-        this.suppressClickUntil = Number.POSITIVE_INFINITY
-        window.getSelection()?.removeAllRanges()
-        this.animateReorder()
-      }, 350)
-    },
-    movePointer(pointer: PointerEvent) {
-      if (pointer.pointerId !== this.pointerId) return
-      this.moveReorder(pointer.clientX, pointer.clientY)
-    },
-    moveReorder(x: number, y: number) {
-      if (!this.heldEventId) return
-      this.dragX = x
-      this.dragY = y
-      if (!this.draggedEventId) {
-        if (Math.hypot(x - this.pressX, y - this.pressY) > 8) this.cancelReorder()
-        return
-      }
-      this.updateDropTarget()
-    },
-    updateDropTarget() {
-      const remaining = this.previewIds.filter((id) => id !== this.draggedEventId)
-      let targetIndex = remaining.length
-      for (let index = 0; index < remaining.length; index++) {
-        const card = this.eventCards.get(remaining[index]!)
-        if (!card) continue
-        const bounds = card.getBoundingClientRect()
-        if (this.dragY < bounds.top + bounds.height / 2) {
-          targetIndex = index
-          break
-        }
-      }
-      const currentIndex = this.previewIds.indexOf(this.draggedEventId)
-      if (currentIndex === targetIndex) return
-      remaining.splice(targetIndex, 0, this.draggedEventId)
-      this.previewIds = remaining
-    },
-    animateReorder() {
-      if (!this.draggedEventId) return
-      const edge = 80
-      const bottom = window.innerHeight - (window.innerWidth <= 900 ? 96 : 0)
-      if (this.dragY < edge) window.scrollBy(0, -12)
-      else if (this.dragY > bottom - edge) window.scrollBy(0, 12)
-      this.updateDropTarget()
-      this.scrollFrame = requestAnimationFrame(this.animateReorder)
-    },
-    finishPointer(pointer: PointerEvent) {
-      if (pointer.pointerId === this.pointerId) this.finishReorder()
-    },
-    cancelPointer(pointer: PointerEvent) {
-      if (pointer.pointerId === this.pointerId) this.cancelReorder()
-    },
-    finishReorder() {
-      const index = this.previewIds.indexOf(this.draggedEventId)
-      const target = this.events[index]
-      if (this.draggedEventId && target && this.store.moveEvent(this.draggedEventId, target.id))
-        this.store.notify('Порядок событий сохранён')
-      this.cancelReorder()
-    },
-    cancelReorder() {
-      if (this.pressTimer) clearTimeout(this.pressTimer)
-      if (this.scrollFrame !== null) cancelAnimationFrame(this.scrollFrame)
-      if (this.draggedEventId) this.suppressClickUntil = Date.now() + 400
-      this.pressTimer = null
-      this.scrollFrame = null
-      this.heldEventId = this.draggedEventId = ''
-      this.previewIds = []
-      this.pointerId = null
-    },
-    cancelByKey(key: KeyboardEvent) {
-      if (key.key === 'Escape') this.cancelReorder()
-    },
-    suppressDragClick(click: MouseEvent) {
-      if (Date.now() < this.suppressClickUntil) {
-        click.preventDefault()
-        click.stopPropagation()
-      }
-    },
-    preventReorderMenu(menu: MouseEvent) {
-      if (this.heldEventId || this.draggedEventId) menu.preventDefault()
-    },
     createEvent() {
       this.editing = undefined
       this.creating = true
@@ -520,27 +383,10 @@ export default defineComponent({
       this.creating = true
       this.detail = undefined
     },
-    remove() {
-      if (!this.deleting || !this.canEdit) return
-      this.store.events = this.store.events.filter((e) => e.id !== this.deleting?.id)
-      this.deleting = undefined
-      this.detail = undefined
-      this.store.notify('Событие удалено')
-    },
   },
   watch: {
-    selectedDay() {
-      this.cancelReorder()
-    },
-    tripId() {
-      this.cancelReorder()
-    },
-    canEdit(editable: boolean) {
-      if (!editable) this.cancelReorder()
-    },
     isToday: {
       handler(today: boolean) {
-        this.cancelReorder()
         if (today) {
           this.selectedDay = localToday()
         } else if (!this.days.includes(this.selectedDay)) {

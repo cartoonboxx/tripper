@@ -20,7 +20,7 @@
         </div>
       </div>
       <form
-        @submit.prevent="save"
+        @submit.prevent
         :class="sharedStyle.formStack">
         <div :class="sharedStyle.formRow">
           <Input
@@ -35,7 +35,9 @@
             autocomplete="email" />
         </div>
         <div :class="sharedStyle.formActions">
-          <Button type="submit">
+          <Button
+            disabled
+            type="submit">
             <PhCheck :size="16" />
             Сохранить изменения
           </Button>
@@ -44,14 +46,13 @@
     </Card>
     <Card :class="style.settingsCard">
       <SectionHeader
-        :header="store.passwordCredential ? 'Смена пароля' : 'Пароль для входа'"
+        header="Смена пароля"
         level="h2"
         paragraph="Пароль используется для входа на этом устройстве." />
       <form
-        @submit.prevent="changePassword"
+        @submit.prevent
         :class="sharedStyle.formStack">
         <Input
-          v-if="store.passwordCredential"
           v-model="passwordForm.current"
           type="password"
           label="Текущий пароль"
@@ -85,14 +86,8 @@
         <div :class="sharedStyle.formActions">
           <Button
             type="submit"
-            :disabled="passwordSaving">
-            {{
-              passwordSaving
-                ? 'Сохранение…'
-                : store.passwordCredential
-                  ? 'Изменить пароль'
-                  : 'Задать пароль'
-            }}
+            disabled>
+            Изменить пароль
           </Button>
         </div>
       </form>
@@ -124,16 +119,16 @@
             :key="category">
             <span>{{ category }}</span>
             <Button
+              disabled
               variant="ghost"
-              size="sm"
-              @click="removeCategory(domain.value, category)">
+              size="sm">
               <PhTrash :size="16" />
               Удалить
             </Button>
           </li>
         </ul>
         <form
-          @submit.prevent="addCategory(domain.value)"
+          @submit.prevent
           :class="style.categoryForm">
           <Input
             v-model="categoryForms[domain.value].name"
@@ -141,7 +136,11 @@
             placeholder="Название категории"
             required
             @update:model-value="categoryForms[domain.value].error = ''" />
-          <Button type="submit">Добавить</Button>
+          <Button
+            disabled
+            type="submit">
+            Добавить
+          </Button>
           <p
             v-if="categoryForms[domain.value].error"
             :class="[style.categoryError, sharedStyle.errorText]">
@@ -156,13 +155,13 @@
         <h3>Управление аккаунтом</h3>
       </div>
       <p :class="sharedStyle.subtle">
-        Это локальная версия Tripper. Планы сохраняются в вашем браузере. Авторизация и
+        Это локальная версия Tripper. Изменения данных временно недоступны. Авторизация и
         синхронизация между устройствами требуют подключения сервера.
       </p>
       <div :class="style.settingsAccountRow">
         <div>
           <strong>Завершить сеанс</strong>
-          <p>Ваши поездки останутся на этом устройстве.</p>
+          <p>Завершение сеанса временно недоступно.</p>
         </div>
         <Button
           variant="secondary"
@@ -176,14 +175,14 @@
       :open="logout"
       title="Выйти из аккаунта?"
       @close="logout = false">
-      <p :class="sharedStyle.subtle">Вы сможете вернуться к своим планам на этом устройстве.</p>
+      <p :class="sharedStyle.subtle">Завершение сеанса временно недоступно.</p>
       <div :class="sharedStyle.formActions">
         <Button
           variant="secondary"
           @click="logout = false">
           Остаться
         </Button>
-        <Button @click="signOut">Выйти</Button>
+        <Button disabled>Выйти</Button>
       </div>
     </Modal>
   </div>
@@ -241,66 +240,10 @@ export default defineComponent({
     },
   },
   methods: {
-    async changePassword() {
-      if (this.passwordSaving) return
-      this.passwordError = ''
-      if (this.passwordForm.next !== this.passwordForm.confirmation) {
-        this.passwordError = 'Новые пароли не совпадают.'
-        return
-      }
-      this.passwordSaving = true
-      try {
-        this.passwordError = await this.store.changePassword(
-          this.passwordForm.current,
-          this.passwordForm.next,
-        )
-        if (this.passwordError) return
-        this.passwordForm = { current: '', next: '', confirmation: '' }
-        this.store.notify('Пароль сохранён')
-      } catch {
-        this.passwordError = 'Не удалось сохранить пароль. Попробуйте ещё раз.'
-      } finally {
-        this.passwordSaving = false
-      }
-    },
     customCategories(domain: CategoryDomain) {
       return this.store.categories[domain].filter(
         (category) => !defaultCategories[domain].includes(category),
       )
-    },
-    addCategory(domain: CategoryDomain) {
-      const form = this.categoryForms[domain]
-      if (!form.name.trim()) {
-        form.error = 'Введите название категории.'
-        return
-      }
-      if (!this.store.addCategory(domain, form.name)) {
-        form.error = 'Такая категория уже существует.'
-        return
-      }
-      form.name = ''
-      form.error = ''
-      this.store.notify('Категория добавлена')
-    },
-    removeCategory(domain: CategoryDomain, name: string) {
-      if (this.store.removeCategory(domain, name)) this.store.notify('Категория удалена')
-    },
-    signOut() {
-      this.store.session = false
-      this.router.push('/login')
-    },
-    save() {
-      Object.assign(this.store.profile, { ...this.form, name: this.form.name.trim() })
-      for (const member of this.store.participants) {
-        if (
-          (this.store.profile.email && member.email === this.store.profile.email) ||
-          member.role === 'organizer'
-        ) {
-          member.name = this.form.name
-          member.email = this.form.email
-        }
-      }
-      this.store.notify('Профиль обновлён')
     },
   },
 })

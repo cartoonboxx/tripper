@@ -60,10 +60,10 @@
           </div>
           <span :class="style.expenseAmount">{{ money(expense.amount) }}</span>
           <Button
+            disabled
             v-if="store.editable(expense.tripId)"
             variant="ghost"
-            icon-only
-            @click="removeExpense(expense)">
+            icon-only>
             <PhX :size="16" />
           </Button>
         </div>
@@ -79,7 +79,7 @@
       title="Добавить расход"
       @close="creating = false">
       <form
-        @submit.prevent="save"
+        @submit.prevent
         :class="sharedStyle.formStack">
         <Input
           v-model="form.title"
@@ -103,7 +103,11 @@
             @click="creating = false">
             Отмена
           </Button>
-          <Button type="submit">Добавить</Button>
+          <Button
+            disabled
+            type="submit">
+            Добавить
+          </Button>
         </div>
       </form>
     </Modal>
@@ -118,7 +122,6 @@ import { PhAirplaneTilt, PhCoffee, PhPlus, PhUsers, PhWallet, PhX } from '@phosp
 import { money } from '@/composables/format'
 import { Button, Card, Modal, Input, Select, EmptyState } from '@/components/ui'
 import tripContext from '@/mixins/tripContext'
-import type { Expense } from '@/types/trip.types'
 
 export default defineComponent({
   name: 'ExpensesPage',
@@ -211,11 +214,7 @@ export default defineComponent({
       if (category === 'Транспорт') return PhAirplaneTilt
       return PhWallet
     },
-    removeExpense(expense: Expense) {
-      if (expense.tripId !== this.expenseTripId || !this.store.editable(expense.tripId)) return
-      this.store.expenses = this.store.expenses.filter((current) => current.id !== expense.id)
-      this.store.notify('Расход удалён')
-    },
+
     money,
     open() {
       if (!this.canAddExpense) return
@@ -226,21 +225,6 @@ export default defineComponent({
         tripId: this.expenseTripId,
       }
       this.creating = true
-    },
-    save() {
-      if (
-        this.form.tripId !== this.expenseTripId ||
-        !this.store.editable(this.form.tripId) ||
-        Number(this.form.amount) <= 0
-      )
-        return
-      this.store.expenses.push({
-        ...this.form,
-        id: crypto.randomUUID(),
-        amount: Number(this.form.amount),
-      })
-      this.creating = false
-      this.store.notify('Расход добавлен')
     },
   },
 })

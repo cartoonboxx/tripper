@@ -18,8 +18,8 @@
           readonly
           autocomplete="off" />
         <Button
-          variant="secondary"
-          @click="copyPassword">
+          disabled
+          variant="secondary">
           <PhCopy :size="17" />
           {{ passwordCopied ? 'Пароль скопирован' : 'Скопировать пароль' }}
         </Button>
@@ -43,7 +43,7 @@
         level="h1"
         :class="style.authHeading" />
       <form
-        @submit.prevent="submit"
+        @submit.prevent
         :class="sharedStyle.formStack">
         <Input
           v-model="name"
@@ -83,7 +83,7 @@
 
         <Checkbox
           v-model="accepted"
-          label="Согласен с хранением данных в этом браузере" />
+          label="Согласен с условиями использования" />
         <p
           v-if="error"
           :class="sharedStyle.errorText">
@@ -92,7 +92,7 @@
         <Button
           type="submit"
           size="lg"
-          :disabled="submitting">
+          disabled>
           Создать аккаунт
           <PhArrowRight :size="17" />
         </Button>
@@ -111,7 +111,6 @@ import AuthLayout from '@/components/auth/AuthLayout/AuthLayout.vue'
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import { Input, Button, Checkbox } from '@/components/ui'
 import { useTravelStore } from '@/stores/travel'
-import { generatePassword } from '@/utils/password'
 import sharedStyle from '@/styles/shared.module.scss'
 import style from '@/components/auth/AuthLayout/AuthLayout.module.scss'
 
@@ -141,60 +140,6 @@ export default defineComponent({
       return useTravelStore()
     },
   },
-  methods: {
-    async copyPassword() {
-      this.error = ''
-      try {
-        await navigator.clipboard.writeText(this.generatedPassword)
-        this.passwordCopied = true
-      } catch {
-        this.error = 'Не удалось скопировать пароль. Выделите и скопируйте его вручную.'
-      }
-    },
-    async submit() {
-      if (this.submitting || this.generatedPassword) return
-      this.error = ''
-      const nameOnly = this.isNameOnly
-      const name = nameOnly ? this.onlyName.trim() : this.name.trim()
-      if (!name) {
-        this.error = 'Укажите имя пользователя.'
-        return
-      }
-      if (!nameOnly && !this.email.trim()) {
-        this.error = 'Укажите электронную почту.'
-        return
-      }
-      if (!nameOnly && this.password.length < 8) {
-        this.error = 'Пароль должен содержать не менее 8 символов.'
-        return
-      }
-      if (!this.accepted) {
-        this.error = 'Подтвердите согласие с локальным хранением данных.'
-        return
-      }
-      const email = nameOnly ? '' : this.email.trim()
-      this.submitting = true
-      try {
-        if (this.store.passwordCredential) {
-          this.error = 'На этом устройстве уже есть аккаунт. Войдите в него.'
-          return
-        }
-        const password = nameOnly ? generatePassword() : this.password
-        this.error = await this.store.changePassword('', password)
-        if (this.error) return
-        this.store.profile.name = name
-        this.store.profile.email = email
-        this.store.session = true
-        this.password = ''
-        this.store.notify('Добро пожаловать в Tripper')
-        if (nameOnly) this.generatedPassword = password
-        else this.$router.push('/')
-      } catch {
-        this.error = 'Не удалось создать аккаунт. Попробуйте ещё раз.'
-      } finally {
-        this.submitting = false
-      }
-    },
-  },
+  methods: {},
 })
 </script>

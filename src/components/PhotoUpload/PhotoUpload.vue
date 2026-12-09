@@ -6,7 +6,7 @@
         :id="inputId"
         ref="photoInput"
         type="file"
-        :disabled="readonly"
+        :disabled="readonly || disabled"
         accept="image/jpeg,image/png,image/webp"
         hidden
         @change="$emit('upload', $event)" />
@@ -16,6 +16,7 @@
         :alt="previewAlt"
         :class="style.photoPreview" />
       <button
+        :disabled="disabled"
         v-else
         type="button"
         :class="style.uploadCard"
@@ -33,6 +34,7 @@
         v-if="image && !readonly"
         :class="style.photoActions">
         <Button
+          :disabled="disabled"
           v-if="image"
           variant="secondary"
           size="sm"
@@ -41,6 +43,7 @@
           Заменить фото
         </Button>
         <Button
+          :disabled="disabled"
           v-if="image"
           variant="ghost"
           size="sm"
@@ -78,6 +81,7 @@ export default defineComponent({
     previewAlt: { type: String, default: 'Выбранное фото' },
     loading: { type: Boolean },
     readonly: { type: Boolean },
+    disabled: { type: Boolean, default: false },
     error: { type: String, default: '' },
   },
   emits: ['upload', 'remove'],
@@ -86,6 +90,7 @@ export default defineComponent({
   },
   methods: {
     choosePhoto() {
+      if (this.disabled || this.readonly) return
       ;(this.$refs.photoInput as HTMLInputElement | undefined)?.click()
     },
   },

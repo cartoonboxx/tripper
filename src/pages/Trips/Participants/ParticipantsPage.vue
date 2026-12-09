@@ -86,8 +86,8 @@
           Отмена
         </Button>
         <Button
-          variant="danger"
-          @click="remove">
+          disabled
+          variant="danger">
           Удалить
         </Button>
       </div>
@@ -135,13 +135,6 @@ export default defineComponent({
       return this.store.members(this.tripId)
     },
   },
-  methods: {
-    remove() {
-      if (!this.canEdit) return
-      this.store.participants = this.store.participants.filter((p) => p.id !== this.removing?.id)
-      this.removing = undefined
-      this.store.notify('Участник удалён')
-    },
-  },
+  methods: {},
 })
 </script>

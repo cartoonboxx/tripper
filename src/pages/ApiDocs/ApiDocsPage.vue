@@ -142,7 +142,7 @@
         </div>
         <p :class="style.caption">
           Основные источники: src/types/trip.types.ts, src/stores/travel.ts, travel.state.ts,
-          travel.storage.ts, формы поездок, событий, мест, чек-листов и расходов.
+          travel.state.ts, формы поездок, событий, мест, чек-листов и расходов.
         </p>
       </section>
       <section :class="style.panel">
@@ -296,7 +296,7 @@
             startDate/startTime/endDate/endTime, учитывая события через полночь.
           </li>
           <li>
-            Заменить чтение Pinia/localStorage адаптерами API. Trip.role, photo, avatarColor, даты и
+            Заменить чтение состояния Pinia адаптерами API. Trip.role, photo, avatarColor, даты и
             десятичные суммы DTO не должны без преобразования подменять текущие клиентские типы.
           </li>
         </ol>

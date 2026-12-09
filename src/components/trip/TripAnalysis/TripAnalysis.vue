@@ -39,11 +39,6 @@
       :class="style.status">
       План изменился. Обновите расчёт, чтобы учесть изменения.
     </p>
-    <p
-      v-if="analysisStore.storageError"
-      :class="style.warning">
-      Не удалось сохранить расчёт на устройстве.
-    </p>
     <article
       v-for="row in reportRows"
       :key="row.input.date"
@@ -95,9 +90,7 @@
       <strong>≈ {{ money(total) }}</strong>
     </div>
     <template #footer>
-      <Button
-        :disabled="running || !reportRows.length"
-        @click="analyze(reportDate ? 'day' : 'all', reportDate)">
+      <Button disabled>
         <PhCalculator :size="17" />
         {{
           running
@@ -195,19 +188,7 @@ export default defineComponent({
       this.reportDate = scope === 'day' ? date || this.selectedDay : ''
       this.reportOpen = true
     },
-    async analyze(scope: 'all' | 'day', date?: string) {
-      if (this.running) return
-      const inputs = this.rows
-        .filter((row) => scope === 'all' || row.input.date === (date || this.selectedDay))
-        .map((row) => row.input)
-      this.openReport(scope, date)
-      this.running = true
-      try {
-        await this.analysisStore.analyzeDays(inputs)
-      } finally {
-        this.running = false
-      }
-    },
+
     rowStatus(row: AnalysisDayRow) {
       if (row.pending) return 'Анализируем…'
       if (row.error) return 'Не удалось рассчитать'

@@ -82,8 +82,8 @@
                 Открыть профиль
               </Button>
               <Button
-                variant="danger"
-                @click="signOut">
+                disabled
+                variant="danger">
                 <PhSignOut :size="20" />
                 Выйти
               </Button>
@@ -95,12 +95,7 @@
         v-if="!online"
         :class="style.offlineBanner">
         <PhWifiSlash :size="20" />
-        Вы офлайн. Изменения сохраняются на этом устройстве.
-      </div>
-      <div
-        v-if="store.storageError"
-        :class="style.offlineBanner">
-        Не удалось сохранить данные. Проверьте свободное место в браузере.
+        Вы офлайн.
       </div>
       <main :class="style.mainContent"><RouterView /></main>
       <footer :class="style.appFooter">
@@ -185,11 +180,6 @@ export default defineComponent({
     },
   },
   methods: {
-    signOut() {
-      this.userPopup = false
-      this.store.session = false
-      this.$router.push('/login')
-    },
     isCurrent(to: string) {
       return to === '/' ? this.route.path === '/' : this.route.path.startsWith(to)
     },

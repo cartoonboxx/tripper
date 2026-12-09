@@ -12,10 +12,7 @@
         <h1>{{ trip.name }}</h1>
         <p :class="[sharedStyle.subtle, style.subtle]">{{ dateRange(trip.start, trip.end) }}</p>
         <Badge>Только просмотр</Badge>
-        <p>
-          Посмотрите маршрут, сохранённые места и планы. Общую программу редактирует организатор, а
-          личные чек-листы вы можете вести самостоятельно.
-        </p>
+        <p>Посмотрите маршрут, сохранённые места и планы поездки.</p>
         <Button @click="join">
           <PhUsers :size="16" />
           Открыть поездку
@@ -30,7 +27,7 @@
     <EmptyState
       v-else
       title="Приглашение недоступно"
-      description="Поездка не найдена на этом устройстве. Для обмена данными между устройствами необходимо подключить сервер."
+      description="Поездка не найдена."
       :icon="PhLink">
       <Button to="/">На главную</Button>
     </EmptyState>
@@ -73,9 +70,7 @@ export default defineComponent({
     dateRange,
     join() {
       if (!this.trip) return
-      this.trip.role = 'viewer'
       this.router.push(`/trips/${this.trip.id}/plan`)
-      this.store.notify('Поездка открыта в режиме просмотра')
     },
   },
 })

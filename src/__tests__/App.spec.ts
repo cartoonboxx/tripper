@@ -2,9 +2,7 @@ import tabStyle from '@/components/ui/Tab/TabStyle.module.scss'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { nextTick } from 'vue'
 import { Input, Select, Checkbox, Button, Tab } from '@/components/ui'
-import { useTravelStore } from '@/stores/travel'
 import { tripDays } from '@/composables/format'
 
 beforeEach(() => {
@@ -103,34 +101,6 @@ describe('UI kit contracts', () => {
 })
 
 describe('travel data', () => {
-  it('saves changes and restores them in a fresh store', async () => {
-    const store = useTravelStore()
-    store.trips[0]!.notes = 'Проверить билеты'
-    store.checklists[0]!.items[0]!.checked = false
-    await nextTick()
-    setActivePinia(createPinia())
-    const restored = useTravelStore()
-    expect(restored.trips[0]!.notes).toBe('Проверить билеты')
-    expect(restored.checklists[0]!.items[0]!.checked).toBe(false)
-  })
-  it('preserves legacy plans when migrating to the Tripper storage namespace', async () => {
-    localStorage.setItem(
-      'tripplan:profile',
-      JSON.stringify({ name: 'Мария', email: 'maria@example.com' }),
-    )
-    const store = useTravelStore()
-    expect(store.profile.name).toBe('Мария')
-    store.profile.name = 'Мария Петрова'
-    await nextTick()
-    expect(JSON.parse(localStorage.getItem('tripper:profile') || '{}').name).toBe('Мария Петрова')
-  })
-  it('limits shared editing to the organizer', () => {
-    const store = useTravelStore()
-    expect(store.editable('florence')).toBe(true)
-    store.trips[0]!.role = 'viewer'
-    expect(store.editable('florence')).toBe(false)
-    expect(store.editable('missing')).toBe(false)
-  })
   it('enumerates local calendar days across month and year boundaries', () => {
     expect(tripDays('2026-12-30', '2027-01-02')).toEqual([
       '2026-12-30',

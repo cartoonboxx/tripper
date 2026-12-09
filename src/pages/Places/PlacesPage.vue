@@ -102,7 +102,7 @@
       :title="editing ? 'Редактировать место' : 'Новое место'"
       @close="closeForm">
       <form
-        @submit.prevent="save"
+        @submit.prevent
         :class="sharedStyle.formStack">
         <Input
           v-model="form.name"
@@ -133,13 +133,12 @@
           label="Заметки"
           placeholder="Что стоит знать об этом месте?" />
         <PhotoUpload
+          disabled
           label="Фото"
           preview-alt="Выбранное фото места"
           :image="form.image"
           :loading="imageLoading"
-          :error="imageError"
-          @upload="uploadPhoto"
-          @remove="removePhoto()" />
+          :error="imageError" />
         <div :class="sharedStyle.formActions">
           <Button
             variant="secondary"
@@ -148,7 +147,7 @@
           </Button>
           <Button
             type="submit"
-            :disabled="imageLoading">
+            disabled>
             Сохранить
           </Button>
         </div>
@@ -158,7 +157,6 @@
       v-if="creating && selectingPoint"
       :coordinates="form.coordinates"
       :address="form.address"
-      @select="selectPoint"
       @close="selectingPoint = false" />
     <Drawer
       :open="!!detail"
@@ -214,8 +212,8 @@
           Отмена
         </Button>
         <Button
-          variant="danger"
-          @click="remove">
+          disabled
+          variant="danger">
           Удалить
         </Button>
       </div>
@@ -239,7 +237,6 @@ import type { Place, PlaceCoordinates } from '@/types/trip.types'
 import tripContext from '@/mixins/tripContext'
 import sharedStyle from '@/styles/shared.module.scss'
 import style from './PlacesPage.module.scss'
-import type { PlaceMapSelection } from './PlaceMapPicker/PlaceMapPicker.types'
 
 export default defineComponent({
   name: 'PlacesPage',
@@ -328,11 +325,6 @@ export default defineComponent({
     this.photoRequest += 1
   },
   methods: {
-    selectPoint(selection: PlaceMapSelection) {
-      this.form.coordinates = { latitude: selection.latitude, longitude: selection.longitude }
-      if (selection.address !== undefined) this.form.address = selection.address
-      this.selectingPoint = false
-    },
     resetFilters() {
       this.search = ''
       this.selectedCategory = ''
@@ -353,71 +345,12 @@ export default defineComponent({
       this.detail = undefined
       this.creating = true
     },
-    save() {
-      if (!this.canManagePlaces || this.imageLoading || !this.form.name.trim()) return
-      const fields = { ...this.form, name: this.form.name.trim() }
-      if (this.editing) Object.assign(this.editing, fields)
-      else {
-        const place = { ...fields, id: crypto.randomUUID() }
-        this.store.places.push(place)
-      }
-      this.closeForm()
-      this.store.notify('Место сохранено')
-    },
+
     closeForm() {
       this.photoRequest += 1
       this.imageLoading = false
       this.selectingPoint = false
       this.creating = false
-    },
-    removePhoto() {
-      this.photoRequest += 1
-      this.imageLoading = false
-      this.imageError = ''
-      this.form.image = ''
-    },
-    uploadPhoto(event: Event) {
-      const input = event.target as HTMLInputElement
-      const file = input.files?.[0]
-      input.value = ''
-      if (!file) return
-      const request = ++this.photoRequest
-      this.imageLoading = false
-      this.imageError = ''
-      if (
-        !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-        file.size > 1024 * 1024
-      ) {
-        this.imageError = 'Выберите JPG, PNG или WebP размером до 1 МБ.'
-        return
-      }
-      this.imageLoading = true
-      const reader = new FileReader()
-      const fail = () => {
-        if (request !== this.photoRequest) return
-        this.imageLoading = false
-        this.imageError = 'Не удалось открыть изображение. Попробуйте другой файл.'
-      }
-      reader.onerror = fail
-      reader.onload = () => {
-        if (request !== this.photoRequest) return
-        const image = new Image()
-        image.onerror = fail
-        image.onload = () => {
-          if (request !== this.photoRequest) return
-          this.form.image = String(reader.result)
-          this.imageLoading = false
-        }
-        image.src = String(reader.result)
-      }
-      reader.readAsDataURL(file)
-    },
-    remove() {
-      if (!this.deleting || !this.canManagePlaces) return
-      this.store.removePlace(this.deleting.id)
-      this.deleting = undefined
-      this.detail = undefined
-      this.store.notify('Место удалено')
     },
   },
 })

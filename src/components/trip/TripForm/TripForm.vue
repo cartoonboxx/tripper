@@ -4,7 +4,7 @@
     :title="trip ? 'Редактировать поездку' : 'Новое путешествие'"
     @close="$emit('close')">
     <form
-      @submit.prevent="save"
+      @submit.prevent
       :class="sharedStyle.formStack">
       <Input
         v-model="form.name"
@@ -41,13 +41,12 @@
         type="textarea"
         label="Заметки о поездке" />
       <PhotoUpload
+        disabled
         label="Обложка"
         preview-alt="Выбранная обложка"
         :image="form.image"
         :loading="imageLoading"
-        :error="imageError"
-        @upload="chooseCover"
-        @remove="removePhoto" />
+        :error="imageError" />
       <p
         v-if="error"
         :class="sharedStyle.errorText">
@@ -61,7 +60,7 @@
         </Button>
         <Button
           type="submit"
-          :disabled="imageLoading">
+          disabled>
           <component
             :is="trip ? PhCheck : PhPlus"
             :size="16" />
@@ -117,96 +116,7 @@ export default defineComponent({
   beforeUnmount() {
     this.photoRequest += 1
   },
-  methods: {
-    removePhoto() {
-      this.photoRequest += 1
-      this.imageLoading = false
-      this.imageError = ''
-      this.form.image = ''
-    },
-    chooseCover(event: Event) {
-      const input = event.target as HTMLInputElement
-      const file = input.files?.[0]
-      input.value = ''
-      if (!file) return
-      const request = ++this.photoRequest
-      this.imageLoading = false
-      this.imageError = ''
-      if (
-        !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-        file.size > 1024 * 1024
-      ) {
-        this.imageError = 'Выберите JPG, PNG или WebP размером до 1 МБ.'
-        return
-      }
-      this.imageLoading = true
-      const reader = new FileReader()
-      const fail = () => {
-        if (request !== this.photoRequest) return
-        this.imageLoading = false
-        this.imageError = 'Не удалось открыть изображение. Попробуйте другой файл.'
-      }
-      reader.onerror = fail
-      reader.onload = () => {
-        if (request !== this.photoRequest) return
-        const image = new Image()
-        image.onerror = fail
-        image.onload = () => {
-          if (request !== this.photoRequest) return
-          this.form.image = String(reader.result)
-          this.imageLoading = false
-        }
-        image.src = String(reader.result)
-      }
-      reader.readAsDataURL(file)
-    },
-    save() {
-      if (this.imageLoading) return
-      if (!this.form.name.trim() || !this.form.start || !this.form.end) {
-        this.error = 'Заполните название и даты поездки.'
-        return
-      }
-      if (this.form.end < this.form.start) {
-        this.error = 'Дата окончания должна быть не раньше начала.'
-        return
-      }
-      if (
-        (new Date(this.form.end).getTime() - new Date(this.form.start).getTime()) / 86400000 >
-        365
-      ) {
-        this.error = 'Продолжительность поездки — не более 366 дней.'
-        return
-      }
-      if (this.trip) {
-        if (!this.store.editable(this.trip.id)) return
-        const current = this.store.trips.find((trip) => trip.id === this.trip?.id)
-        if (current) Object.assign(current, this.form, { name: this.form.name.trim() })
-        this.store.notify('Изменения сохранены')
-        this.$emit('close')
-      } else {
-        const id = crypto.randomUUID()
-        this.store.trips.push({
-          ...this.form,
-          id,
-          name: this.form.name.trim(),
-          status: 'upcoming',
-          archived: false,
-          role: 'organizer',
-        })
-        this.store.participants.push({
-          id: crypto.randomUUID(),
-          tripId: id,
-          name: this.store.profile.name,
-          email: this.store.profile.email,
-          role: 'organizer',
-          color: '#e5ece6',
-        })
-        this.store.notify('Поездка создана')
-        this.$emit('close')
-        this.router.push(`/trips/${id}/plan`)
-      }
-    },
-  },
+  methods: {},
   watch: {
     open: {
       handler(open: boolean) {

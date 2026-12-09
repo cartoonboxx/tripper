@@ -29,16 +29,16 @@
         readonly>
         <template #suffix>
           <Button
+            disabled
             variant="ghost"
-            icon-only
-            @click="copy">
+            icon-only>
             <PhCopy :size="16" />
           </Button>
         </template>
       </Input>
       <Button
-        variant="secondary"
-        @click="copy">
+        disabled
+        variant="secondary">
         <PhCopy :size="16" />
         Скопировать ссылку
       </Button>
@@ -75,7 +75,6 @@ import style from './InviteForm.module.scss'
 import sharedStyle from '@/styles/shared.module.scss'
 import { defineComponent } from 'vue'
 import { PhCopy, PhLink, PhLockKey, PhQrCode } from '@phosphor-icons/vue'
-import QRCode from 'qrcode'
 import { Modal, Tab, Input, Button } from '@/components/ui'
 import { useTravelStore } from '@/stores/travel.ts'
 import { componentProps } from './InviteForm.props.ts'
@@ -104,39 +103,9 @@ export default defineComponent({
       return useTravelStore()
     },
     link() {
-      return `${window.location.origin}${import.meta.env.BASE_URL}join/${this.tripId}`
+      return ''
     },
   },
-  methods: {
-    async copy() {
-      try {
-        await navigator.clipboard.writeText(this.link)
-        this.store.notify('Ссылка скопирована')
-      } catch {
-        this.error = 'Не удалось скопировать. Выделите ссылку и скопируйте её вручную.'
-      }
-    },
-  },
-  watch: {
-    open: {
-      async handler(open: boolean) {
-        if (open) {
-          try {
-            this.qr = await QRCode.toDataURL(this.link, {
-              width: 240,
-              margin: 2,
-              color: {
-                dark: '#376b59',
-                light: '#ffffff',
-              },
-            })
-          } catch {
-            this.error = 'Не удалось создать QR-код. Используйте ссылку.'
-          }
-        }
-      },
-      immediate: true,
-    },
-  },
+  methods: {},
 })
 </script>

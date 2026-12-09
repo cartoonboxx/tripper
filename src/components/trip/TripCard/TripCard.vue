@@ -45,8 +45,8 @@
               Редактировать
             </button>
             <button
-              type="button"
-              @click="toggleArchive">
+              disabled
+              type="button">
               {{ trip.archived ? 'Восстановить' : 'В архив' }}
             </button>
           </template>
@@ -149,12 +149,6 @@ export default defineComponent({
       if (!this.store.editable(this.trip.id)) return
       this.menuOpen = false
       this.editing = true
-    },
-    toggleArchive() {
-      if (!this.store.editable(this.trip.id)) return
-      this.trip.archived = !this.trip.archived
-      this.menuOpen = false
-      this.store.notify(this.trip.archived ? 'Поездка в архиве' : 'Поездка восстановлена')
     },
   },
 })
