@@ -6,56 +6,52 @@ import { initialChecklists } from '@/data/trips.data'
 import { defaultCategories } from '@/data/categories.data'
 
 export const useTravelStore = defineStore('travel', {
-  state: (): TravelState => ({
-    trips: [],
-    events: [],
-    places: [],
-    participants: [],
-    expenses: [],
-    checklists: structuredClone(initialChecklists),
-    categories: structuredClone(defaultCategories),
-    profile: { name: '', email: '' },
-  }),
+  state(): TravelState {
+    return {
+      trips: [],
+      events: [],
+      places: [],
+      participants: [],
+      expenses: [],
+      checklists: structuredClone(initialChecklists),
+      categories: structuredClone(defaultCategories),
+      profile: { name: '', email: '' },
+    }
+  },
   getters: {
-    sortedTrips: (state: TravelState): Trip[] =>
-      [...state.trips].sort((a, b) => a.start.localeCompare(b.start)),
-    imageForEvent(): (event: PlanEvent) => string {
-      return (event) => this.placeForEvent(event)?.image || event.image
+    sortedTrips(): Trip[] {
+      return [...this.trips].sort((a, b) => a.start.localeCompare(b.start))
     },
-    placeForEvent:
-      (state: TravelState) =>
-      (event: PlanEvent): Place | undefined => {
-        if (event.placeId) return state.places.find((place) => place.id === event.placeId)
-        const matches = state.places.filter((place) => place.name === event.place)
-        return matches.length === 1 ? matches[0] : undefined
-      },
-    categoryOptions:
-      (state: TravelState) =>
-      (domain: CategoryDomain): SelectOption[] =>
-        state.categories[domain].map((value) => ({ label: value, value })),
-    members:
-      (state: TravelState) =>
-      (tripId: string): Participant[] =>
-        state.participants.filter((member) => member.tripId === tripId),
-    editable:
-      (state: TravelState) =>
-      (tripId: string): boolean =>
-        state.trips.find((trip) => trip.id === tripId)?.role === 'organizer',
-    placesForTrip:
-      (state: TravelState) =>
-      (tripId: string): Place[] => {
-        const ids = new Set(
-          state.events.filter((event) => event.tripId === tripId).map((event) => event.placeId),
-        )
-        return state.places.filter((place) => ids.has(place.id))
-      },
-    tripsForPlace:
-      (state: TravelState) =>
-      (placeId: string): Trip[] => {
-        const ids = new Set(
-          state.events.filter((event) => event.placeId === placeId).map((event) => event.tripId),
-        )
-        return state.trips.filter((trip) => ids.has(trip.id))
-      },
+  },
+  actions: {
+    imageForEvent(event: PlanEvent): string {
+      return this.placeForEvent(event)?.image || event.image
+    },
+    placeForEvent(event: PlanEvent): Place | undefined {
+      if (event.placeId) return this.places.find((place) => place.id === event.placeId)
+      const matches = this.places.filter((place) => place.name === event.place)
+      return matches.length === 1 ? matches[0] : undefined
+    },
+    categoryOptions(domain: CategoryDomain): SelectOption[] {
+      return this.categories[domain].map((value) => ({ label: value, value }))
+    },
+    members(tripId: string): Participant[] {
+      return this.participants.filter((member) => member.tripId === tripId)
+    },
+    editable(tripId: string): boolean {
+      return this.trips.find((trip) => trip.id === tripId)?.role === 'organizer'
+    },
+    placesForTrip(tripId: string): Place[] {
+      const ids = new Set(
+        this.events.filter((event) => event.tripId === tripId).map((event) => event.placeId),
+      )
+      return this.places.filter((place) => ids.has(place.id))
+    },
+    tripsForPlace(placeId: string): Trip[] {
+      const ids = new Set(
+        this.events.filter((event) => event.placeId === placeId).map((event) => event.tripId),
+      )
+      return this.trips.filter((trip) => ids.has(trip.id))
+    },
   },
 })
