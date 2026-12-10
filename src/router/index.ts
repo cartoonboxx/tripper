@@ -3,8 +3,18 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import TripLayout from '@/components/trip/TripLayout/TripLayout.vue'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  scrollBehavior: () => ({ top: 0 }),
+  scrollBehavior: (to) => (to.hash ? { el: to.hash, top: 24 } : { top: 0 }),
   routes: [
+    {
+      path: '/',
+      name: 'home',
+      component: () => import('@/pages/Home/HomePage.vue'),
+      meta: { title: 'Свои планы. Свои путешествия.' },
+    },
+    {
+      path: '/:section(trips|places|checklists|expenses|archive|settings|ui-kit|api-docs)/:rest(.*)*',
+      redirect: (to) => ({ path: `/dashboard${to.path}`, query: to.query, hash: to.hash }),
+    },
     {
       path: '/login',
       name: 'login',
@@ -24,12 +34,12 @@ const router = createRouter({
       meta: { title: 'Приглашение' },
     },
     {
-      path: '/',
+      path: '/dashboard',
       component: AppLayout,
       children: [
         {
           path: '',
-          name: 'home',
+          name: 'dashboard',
           component: () => import('@/pages/Trips/List/TripsPage.vue'),
           meta: { section: 'Главная', title: 'Мои поездки' },
         },
@@ -56,8 +66,24 @@ const router = createRouter({
           component: TripLayout,
           meta: { section: 'Поездки' },
           children: [
-            { path: '', redirect: (to) => `/trips/${to.params.tripId}/plan` },
-            { path: 'overview', redirect: (to) => `/trips/${to.params.tripId}/plan` },
+            {
+              path: '',
+              redirect: (to) => ({
+                name: 'trip-plan',
+                params: { tripId: to.params.tripId },
+                query: to.query,
+                hash: to.hash,
+              }),
+            },
+            {
+              path: 'overview',
+              redirect: (to) => ({
+                name: 'trip-plan',
+                params: { tripId: to.params.tripId },
+                query: to.query,
+                hash: to.hash,
+              }),
+            },
             {
               path: 'today',
               name: 'trip-today',
@@ -73,7 +99,7 @@ const router = createRouter({
             {
               path: 'places',
               name: 'trip-places',
-              redirect: '/places',
+              redirect: '/dashboard/places',
             },
             {
               path: 'checklists',
@@ -93,7 +119,15 @@ const router = createRouter({
               component: () => import('@/pages/Trips/Participants/ParticipantsPage.vue'),
               meta: { title: 'Участники' },
             },
-            { path: 'information', redirect: (to) => `/trips/${to.params.tripId}/plan` },
+            {
+              path: 'information',
+              redirect: (to) => ({
+                name: 'trip-plan',
+                params: { tripId: to.params.tripId },
+                query: to.query,
+                hash: to.hash,
+              }),
+            },
             {
               path: 'events/new',
               name: 'event-create',
@@ -159,6 +193,17 @@ const router = createRouter({
         {
           path: ':pathMatch(.*)*',
           name: 'not-found',
+          component: () => import('@/pages/NotFound/NotFoundPage.vue'),
+          meta: { title: 'Страница не найдена' },
+        },
+      ],
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      component: AppLayout,
+      children: [
+        {
+          path: '',
           component: () => import('@/pages/NotFound/NotFoundPage.vue'),
           meta: { title: 'Страница не найдена' },
         },

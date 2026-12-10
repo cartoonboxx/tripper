@@ -26,7 +26,7 @@
         </Button>
         <Button
           v-if="attachedOnly && tripId"
-          :to="`/trips/${tripId}/checklists`"
+          :to="`/dashboard/trips/${tripId}/checklists`"
           variant="secondary"
           size="sm">
           Управлять чек-листами
@@ -189,7 +189,7 @@
       ">
       <AppLink
         v-if="attachedOnly"
-        :to="`/trips/${tripId}/checklists`">
+        :to="`/dashboard/trips/${tripId}/checklists`">
         Перейти к чек-листам поездки
       </AppLink>
     </EmptyState>

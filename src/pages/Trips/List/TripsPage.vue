@@ -95,7 +95,7 @@
         <template v-if="nextTrip">
           <p :class="sharedStyle.subtle">Самое время добавить последние штрихи к плану.</p>
           <AppLink
-            :to="`/trips/${nextTrip.id}/today`"
+            :to="`/dashboard/trips/${nextTrip.id}/today`"
             :class="style.miniEvent">
             <div :class="style.miniDate">
               <strong>{{ new Date(nextTrip.start).getDate() }}</strong>
@@ -134,7 +134,7 @@
         </SectionHeader>
         <p :class="sharedStyle.subtle">Ничего не забыть и отправиться налегке.</p>
         <AppLink
-          :to="nextTrip ? `/trips/${nextTrip.id}/checklists` : '/checklists'"
+          :to="nextTrip ? `/dashboard/trips/${nextTrip.id}/checklists` : '/dashboard/checklists'"
           :class="style.preparationRow">
           <span :class="sharedStyle.softIcon">
             <PhSuitcaseRolling :size="20" />

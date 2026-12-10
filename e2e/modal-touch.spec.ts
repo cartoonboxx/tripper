@@ -61,7 +61,7 @@ test.describe('mobile modal touch input', () => {
   })
 
   test('touch scrolling and gestures on form controls keep a long modal open', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/dashboard')
     const client = await page.context().newCDPSession(page)
     await page.getByRole('button', { name: 'Создать поездку', exact: true }).tap()
     const dialog = page.getByRole('dialog')

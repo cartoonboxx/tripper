@@ -28,7 +28,7 @@ export default defineComponent({
   methods: {
     close() {
       this.open = false
-      this.$router.push('/trips')
+      this.$router.push('/dashboard/trips')
     },
   },
 })

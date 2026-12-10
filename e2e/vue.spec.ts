@@ -5,6 +5,7 @@ test('all main routes render without runtime errors', async ({ page }) => {
   page.on('pageerror', (error) => errors.push(error.message))
   const routes = [
     '/',
+    '/dashboard',
     '/trips',
     '/trips/florence/overview',
     '/trips/florence/today',
@@ -48,7 +49,7 @@ test('all main routes render without runtime errors', async ({ page }) => {
 })
 
 test('create a trip and retain it after reload', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/dashboard')
   await page.getByRole('button', { name: 'Создать поездку', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Название поездки').fill('Осень в Лиссабоне')
@@ -143,7 +144,7 @@ for (const device of [
         await page.locator('body').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
       ).toBeGreaterThanOrEqual(16)
     }
-    await page.goto('/')
+    await page.goto('/dashboard')
     await page.getByRole('button', { name: 'Создать поездку', exact: true }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()

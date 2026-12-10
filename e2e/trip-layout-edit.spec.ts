@@ -46,7 +46,7 @@ for (const width of [1440, 375, 320]) {
       page.getByRole('heading', { name: 'Чек-листы поездки', exact: true }),
     ).toBeVisible()
     await page.getByRole('link', { name: 'Расходы', exact: true }).last().click()
-    await expect(page).toHaveURL('/trips/florence/expenses')
+    await expect(page).toHaveURL('/dashboard/trips/florence/expenses')
     await expect(page.getByRole('heading', { name: 'Расходы поездки', exact: true })).toBeVisible()
   })
 }

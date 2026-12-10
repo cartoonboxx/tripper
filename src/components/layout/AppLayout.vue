@@ -2,7 +2,7 @@
   <div :class="style.appLayout">
     <aside :class="style.sidebar">
       <AppLink
-        to="/"
+        to="/dashboard"
         :class="style.brand">
         Tripper
         <span :class="style.brandDot">.</span>
@@ -26,14 +26,14 @@
           </span>
           <strong>Хорошие поездки начинаются с плана</strong>
           <p>Соберите всё важное в одном месте.</p>
-          <AppLink to="/trips">
+          <AppLink to="/dashboard/trips">
             К путешествиям
             <PhArrowRight :size="18" />
           </AppLink>
         </div>
 
         <AppLink
-          to="/settings"
+          to="/dashboard/settings"
           :class="style.settingsLink">
           <PhGearSix :size="22" />
           Настройки
@@ -43,7 +43,7 @@
     <div :class="style.appMain">
       <header :class="style.topbar">
         <AppLink
-          to="/"
+          to="/dashboard"
           :class="style.mobileBrand">
           Tripper
           <span>.</span>
@@ -65,9 +65,9 @@
             <template #target>
               <div :class="style.profileButton">
                 <Avatar
-                  :name="store.profile.name"
+                  :name="store.profile.name || 'Профиль'"
                   color="#e9dfcf" />
-                <span :class="style.profileName">{{ store.profile.name }}</span>
+                <span :class="style.profileName">{{ store.profile.name || 'Профиль' }}</span>
                 <PhCaretDown
                   :size="16"
                   :class="[style.profileCaret, userPopup && style.isOpen]" />
@@ -75,7 +75,7 @@
             </template>
             <template #default="{ close }">
               <Button
-                to="/settings"
+                to="/dashboard/settings"
                 variant="ghost"
                 @click="close">
                 <PhUser :size="20" />
@@ -181,7 +181,7 @@ export default defineComponent({
   },
   methods: {
     isCurrent(to: string) {
-      return to === '/' ? this.route.path === '/' : this.route.path.startsWith(to)
+      return to === '/dashboard' ? this.route.path === '/dashboard' : this.route.path.startsWith(to)
     },
     updateOnline() {
       this.online = navigator.onLine

@@ -11,18 +11,7 @@
       <div :class="style.authForm">
         <span :class="[sharedStyle.eyebrow, style.eyebrow]">ПУТЕШЕСТВИЯ НАЧИНАЮТСЯ ЗДЕСЬ</span>
         <slot />
-        <div :class="style.authDemo">
-          <PhInfo :size="16" />
-          <span>Данные аккаунта и пароль для входа действуют только на этом устройстве.</span>
-        </div>
-        <AppLink
-          to="/"
-          :class="style.authGuest">
-          Посмотреть без входа
-          <PhArrowUpRight :size="16" />
-        </AppLink>
       </div>
-      <footer>Меньше забот. Больше путешествий.</footer>
     </section>
     <section
       :style="{ backgroundImage: `url(${florence})` }"
@@ -53,14 +42,14 @@
 </template>
 <script lang="ts">
 import { defineComponent } from 'vue'
-import { PhArrowUpRight, PhCompass, PhInfo, PhMapPin, PhMountains } from '@phosphor-icons/vue'
+import { PhCompass, PhMapPin, PhMountains } from '@phosphor-icons/vue'
 import sharedStyle from '@/styles/shared.module.scss'
 import florence from '@/assets/images/florence.jpg'
 import style from './AuthLayout.module.scss'
 
 export default defineComponent({
   name: 'AuthLayout',
-  components: { PhArrowUpRight, PhCompass, PhInfo, PhMapPin, PhMountains },
+  components: { PhCompass, PhMapPin, PhMountains },
   data() {
     return { style, sharedStyle, florence }
   },

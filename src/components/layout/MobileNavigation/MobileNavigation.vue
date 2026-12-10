@@ -77,7 +77,7 @@ export default defineComponent({
   },
   methods: {
     isCurrent(to: string) {
-      return to === '/' ? this.route.path === '/' : this.route.path.startsWith(to)
+      return to === '/dashboard' ? this.route.path === '/dashboard' : this.route.path.startsWith(to)
     },
   },
 })

@@ -3,7 +3,7 @@
     interactive
     :class="style.tripCard">
     <AppLink
-      :to="`/trips/${trip.id}/today`"
+      :to="`/dashboard/trips/${trip.id}/today`"
       :class="style.tripCardImage">
       <img
         v-if="trip.image"
@@ -22,7 +22,7 @@
       <div :class="style.tripCardTitle">
         <div>
           <span :class="[sharedStyle.eyebrow, style.eyebrow]">{{ trip.country }}</span>
-          <AppLink :to="`/trips/${trip.id}/plan`">
+          <AppLink :to="`/dashboard/trips/${trip.id}/plan`">
             <h3>{{ trip.name }}</h3>
           </AppLink>
         </div>
@@ -75,7 +75,7 @@
           <span :class="style.memberLabel">{{ members.length || 1 }} участника</span>
         </div>
         <AppLink
-          :to="`/trips/${trip.id}/plan`"
+          :to="`/dashboard/trips/${trip.id}/plan`"
           :class="style.cardOpenLink">
           Открыть
           <PhArrowRight :size="16" />

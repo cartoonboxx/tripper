@@ -29,7 +29,7 @@
       :icon="PhArchive"
       :title="search ? 'Поездок не найдено' : 'Ваши истории ещё впереди'"
       description="Перенесите поездку в архив через меню карточки. Планы, места и заметки сохранятся.">
-      <AppLink to="/trips">
+      <AppLink to="/dashboard/trips">
         <Button variant="secondary">
           К моим поездкам
           <PhArrowRight :size="16" />

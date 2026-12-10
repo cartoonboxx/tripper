@@ -11,11 +11,11 @@
       </div>
       <div :class="style.settingsAvatar">
         <Avatar
-          :name="form.name"
+          :name="form.name || 'Профиль'"
           size="lg"
           color="#e9dfcf" />
         <div>
-          <strong>{{ store.profile.name }}</strong>
+          <strong>{{ store.profile.name || 'Профиль' }}</strong>
           <p>Собиратель впечатлений</p>
         </div>
       </div>

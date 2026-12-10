@@ -4,7 +4,7 @@
       v-if="!trip || !canEdit"
       title="Редактирование недоступно"
       description="Только организатор может изменять общую информацию о поездке.">
-      <Button to="/trips">К поездкам</Button>
+      <Button to="/dashboard/trips">К поездкам</Button>
     </EmptyState>
     <template v-else>
       <SectionHeader
@@ -39,7 +39,7 @@ export default defineComponent({
   methods: {
     close() {
       this.open = false
-      this.router.push(`/trips/${this.trip?.id}/plan`)
+      this.router.push(`/dashboard/trips/${this.trip?.id}/plan`)
     },
   },
 })

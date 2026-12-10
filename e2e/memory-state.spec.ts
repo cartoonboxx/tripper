@@ -27,7 +27,7 @@ test('place form opens but saving and uploading are disabled', async ({ page }) 
 })
 
 test('trip creation form and settings actions remain visible but cannot save', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/dashboard')
   await page.getByRole('button', { name: 'Создать поездку', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(page.getByRole('dialog').locator('button[type=submit]')).toBeDisabled()

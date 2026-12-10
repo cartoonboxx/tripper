@@ -32,8 +32,9 @@ describe('read-only pages', () => {
   it('preserves place filtering without creation and deletion', async () => {
     const wrapper = shallowMount(Places, { global })
     const store = useTravelStore()
-    await wrapper.setData({ search: store.places[0]!.name })
-    expect(wrapper.vm.places.map((place) => place.id)).toContain(store.places[0]!.id)
+    await wrapper.setData({ search: 'Любое место' })
+    expect(wrapper.vm.places).toEqual([])
+    expect(store.places).toEqual([])
     expect(
       wrapper
         .findAll('button-stub[type=submit]')
@@ -56,7 +57,7 @@ describe('read-only pages', () => {
   })
   it('keeps settings forms without save handlers', () => {
     const wrapper = shallowMount(Settings, { global: { ...global, renderStubDefaultSlot: true } })
-    expect(wrapper.vm.store.profile.name).toBe('Александр')
+    expect(wrapper.vm.store.profile.name).toBe('')
     expect(
       wrapper
         .findAll('button-stub[type=submit]')

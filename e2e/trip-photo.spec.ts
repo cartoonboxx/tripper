@@ -23,7 +23,7 @@ test('trip covers only use uploads, persist after reload and can be removed', as
   const uploaded = (await preview.getAttribute('src'))!
   await dialog.getByRole('button', { name: 'Создать поездку', exact: true }).click()
   await expect(page).toHaveURL(/\/trips\/[^/]+\/plan$/)
-  const id = new URL(page.url()).pathname.split('/')[2]!
+  const id = new URL(page.url()).pathname.split('/')[3]!
   await page.goto(`/trips/${id}/edit`)
   await expect(preview).toHaveAttribute('src', uploaded)
   await dialog.getByRole('button', { name: 'Удалить фото', exact: true }).click()

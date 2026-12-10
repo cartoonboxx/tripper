@@ -70,7 +70,7 @@ export default defineComponent({
     dateRange,
     join() {
       if (!this.trip) return
-      this.router.push(`/trips/${this.trip.id}/plan`)
+      this.router.push(`/dashboard/trips/${this.trip.id}/plan`)
     },
   },
 })

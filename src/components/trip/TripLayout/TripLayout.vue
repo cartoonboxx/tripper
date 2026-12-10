@@ -4,7 +4,7 @@
     :class="style.tripLayout">
     <div :class="style.tripBackRow">
       <AppLink
-        to="/trips"
+        to="/dashboard/trips"
         :class="sharedStyle.backLink">
         <PhArrowLeft :size="16" />
         Все поездки
@@ -67,7 +67,7 @@
       <AppLink
         v-for="tab in tripNavigation"
         :key="tab.path"
-        :to="`/trips/${trip.id}/${tab.path}`"
+        :to="`/dashboard/trips/${trip.id}/${tab.path}`"
         :active-class="style.isActive">
         {{ tab.label }}
       </AppLink>
@@ -84,7 +84,7 @@
     :icon="PhCompass"
     title="Поездка не найдена"
     description="Возможно, поездка была удалена или ссылка устарела.">
-    <Button to="/trips">К моим поездкам</Button>
+    <Button to="/dashboard/trips">К моим поездкам</Button>
   </EmptyState>
 </template>
 <script lang="ts">

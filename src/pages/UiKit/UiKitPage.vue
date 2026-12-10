@@ -121,7 +121,7 @@
           <PhPlus :size="20" />
         </Button>
         <Button
-          to="/trips"
+          to="/dashboard/trips"
           variant="secondary">
           К поездкам
           <PhArrowRight :size="20" />
@@ -489,7 +489,7 @@
         </Button>
         <Button
           v-if="demoTrip"
-          :to="'/trips/' + demoTrip.id + '/plan'"
+          :to="'/dashboard/trips/' + demoTrip.id + '/plan'"
           variant="ghost">
           TripLayout — обзор поездки
         </Button>

@@ -9,12 +9,12 @@ import {
 } from '@phosphor-icons/vue'
 import type { NavItem } from '@/types/trip.types'
 export const navigation: NavItem[] = [
-  { label: 'Главная', to: '/', icon: PhHouse },
-  { label: 'Поездки', to: '/trips', icon: PhSuitcaseRolling },
-  { label: 'Места', to: '/places', icon: PhMapPin },
-  { label: 'Чек-листы', to: '/checklists', icon: PhListChecks },
-  { label: 'Расходы', to: '/expenses', icon: PhWallet },
-  { label: 'Архив', to: '/archive', icon: PhArchive },
+  { label: 'Главная', to: '/dashboard', icon: PhHouse },
+  { label: 'Поездки', to: '/dashboard/trips', icon: PhSuitcaseRolling },
+  { label: 'Места', to: '/dashboard/places', icon: PhMapPin },
+  { label: 'Чек-листы', to: '/dashboard/checklists', icon: PhListChecks },
+  { label: 'Расходы', to: '/dashboard/expenses', icon: PhWallet },
+  { label: 'Архив', to: '/dashboard/archive', icon: PhArchive },
 ]
 export const tripNavigation = [
   { label: 'Сегодня', path: 'today' },
@@ -26,5 +26,5 @@ export const tripNavigation = [
 export const mobileNavigation = navigation.slice(0, 4)
 export const moreNavigation: NavItem[] = [
   ...navigation.slice(4),
-  { label: 'Настройки', to: '/settings', icon: PhGearSix },
+  { label: 'Настройки', to: '/dashboard/settings', icon: PhGearSix },
 ]

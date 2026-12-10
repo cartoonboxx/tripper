@@ -46,7 +46,7 @@ export function createTravelState() {
     checklists: freezeSnapshot(structuredClone(initialChecklists)),
     participants: freezeSnapshot(structuredClone(initialParticipants)),
     expenses: freezeSnapshot(expenses),
-    profile: freezeSnapshot({ name: 'Александр', email: 'alex@example.com' }),
+    profile: freezeSnapshot({ name: '', email: '' }),
     toast: '',
   }
 }

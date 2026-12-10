@@ -6,7 +6,7 @@ for (const width of [1440, 375, 320]) {
     await page.addInitScript(() => {
       localStorage.setItem('tripper:session', 'true')
     })
-    await page.goto('/')
+    await page.goto('/dashboard')
     const profile = page.locator('header').getByRole('button').filter({ hasText: 'Александр' })
     const popup = page.locator('header [popover]')
     await profile.focus()
@@ -22,7 +22,7 @@ for (const width of [1440, 375, 320]) {
     await expect(profile).toBeFocused()
     await profile.click()
     await link.click()
-    await expect(page).toHaveURL('/settings')
+    await expect(page).toHaveURL('/dashboard/settings')
     await expect(popup).toBeHidden()
     await expect(page.getByRole('heading', { name: 'Личный профиль' })).toBeVisible()
     await profile.click()

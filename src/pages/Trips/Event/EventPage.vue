@@ -2,7 +2,7 @@
   <section>
     <template v-if="event">
       <AppLink
-        :to="`/trips/${tripId}/plan`"
+        :to="`/dashboard/trips/${tripId}/plan`"
         :class="[style.eventDetail1, sharedStyle.backLink]">
         <PhArrowLeft :size="16" />
         К плану поездки
@@ -52,7 +52,7 @@
       title="Событие не найдено"
       description="Возможно, оно уже удалено из плана."
       :icon="PhCalendarDots">
-      <Button :to="`/trips/${tripId}/plan`">К плану</Button>
+      <Button :to="`/dashboard/trips/${tripId}/plan`">К плану</Button>
     </EmptyState>
     <EventForm
       v-if="canEdit"
@@ -115,7 +115,7 @@ export default defineComponent({
     shortDate,
     close() {
       this.editing = false
-      if (!this.event) this.router.push(`/trips/${this.tripId}/plan`)
+      if (!this.event) this.router.push(`/dashboard/trips/${this.tripId}/plan`)
     },
   },
 })

@@ -139,7 +139,7 @@
         </Button>
         <AppLink
           v-else
-          :to="`/trips/${tripId}/plan`">
+          :to="`/dashboard/trips/${tripId}/plan`">
           <Button variant="secondary">Перейти к плану</Button>
         </AppLink>
       </EmptyState>
