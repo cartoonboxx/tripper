@@ -1,7 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useTravelStore } from '@/stores/travel'
-import { initialTrips } from '@/data/trips.data'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -26,6 +25,6 @@ it('ignores existing current and legacy browser data', () => {
   localStorage.setItem('tripplan:trips', '[]')
   setActivePinia(createPinia())
   expect(useTravelStore().profile.name).toBe('')
-  expect(useTravelStore().trips).toEqual(initialTrips)
+  expect(useTravelStore().trips).toEqual([])
   localStorage.clear()
 })

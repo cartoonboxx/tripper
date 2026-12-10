@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useTravelStore } from '@/stores/travel'
-import { initialTrips } from '@/data/trips.data'
+import { initialChecklists } from '@/data/trips.data'
 
 beforeEach(() => setActivePinia(createPinia()))
 
-describe('read-only travel data', () => {
+describe('travel data', () => {
   it('starts with no personal records and keeps the default checklists', () => {
     const store = useTravelStore()
     for (const records of [
@@ -25,40 +25,34 @@ describe('read-only travel data', () => {
       ),
     ).toBe(true)
   })
-  it('sorts trips without changing the source order', () => {
+  it('accepts loaded records and sorts trips without changing the source order', () => {
     const store = useTravelStore()
-    expect(store.sortedTrips.map((trip) => trip.start)).toEqual(
-      initialTrips.map((trip) => trip.start).sort(),
-    )
-    expect(store.trips).toEqual(initialTrips)
+    const trip = {
+      id: 'later',
+      name: 'Поездка',
+      country: '',
+      start: '2027-02-01',
+      end: '2027-02-02',
+      image: '',
+      status: 'upcoming' as const,
+      archived: false,
+      notes: '',
+      role: 'organizer' as const,
+    }
+    store.trips = [trip, { ...trip, id: 'earlier', start: '2027-01-01', end: '2027-01-02' }]
+    store.profile = { name: 'Пользователь', email: 'user@example.test' }
+    expect(store.sortedTrips.map((trip) => trip.id)).toEqual(['earlier', 'later'])
+    expect(store.trips.map((trip) => trip.id)).toEqual(['later', 'earlier'])
+    expect(store.profile.name).toBe('Пользователь')
   })
-  it('has no local mutation actions', () => {
+  it('keeps checklist and category defaults independent from store edits and resets', () => {
     const store = useTravelStore()
-    for (const action of [
-      'changePassword',
-      'addCategory',
-      'removeCategory',
-      'copyChecklistToTrip',
-      'removePlace',
-      'moveEvent',
-      'swapEvents',
-    ])
-      expect(store).not.toHaveProperty(action)
-    expect(store).not.toHaveProperty('session')
-    expect(store).not.toHaveProperty('passwordCredential')
-  })
-  it('protects nested records and arrays against accidental writes', () => {
-    const store = useTravelStore()
-    expect(Object.isFrozen(store.trips)).toBe(true)
-    expect(() => {
-      store.trips.push({ ...store.trips[0]!, id: 'new' })
-    }).toThrow(TypeError)
-    expect(() => {
-      store.checklists[0]!.items[0]!.checked = true
-    }).toThrow(TypeError)
-    expect(() => {
-      store.profile.name = 'changed'
-    }).toThrow(TypeError)
+    store.checklists[0]!.items[0]!.checked = true
+    store.categories.places.push('Своя категория')
+    expect(initialChecklists[0]!.items[0]!.checked).toBe(false)
+    store.$reset()
+    expect(store.checklists[0]!.items[0]!.checked).toBe(false)
+    expect(store.categories.places).not.toContain('Своя категория')
   })
   it('keeps selection helpers available without changing data', () => {
     const store = useTravelStore()

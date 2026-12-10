@@ -182,7 +182,7 @@
           @click="logout = false">
           Остаться
         </Button>
-        <Button disabled>Выйти</Button>
+        <Button @click="toLogout">Выйти</Button>
       </div>
     </Modal>
   </div>
@@ -197,6 +197,7 @@ import type { CategoryDomain } from '@/types/category.types'
 import { PhCheck, PhLockKey, PhSignOut, PhUser, PhTrash } from '@phosphor-icons/vue'
 import { useTravelStore } from '@/stores/travel'
 import { Card, Input, Button, Avatar, Modal, Badge } from '@/components/ui'
+import apiModule from '@/api/apiModule.ts'
 
 export default defineComponent({
   name: 'SettingsPage',
@@ -244,6 +245,10 @@ export default defineComponent({
       return this.store.categories[domain].filter(
         (category) => !defaultCategories[domain].includes(category),
       )
+    },
+    async toLogout() {
+      await apiModule.post('auth/logout')
+      this.router.push('/')
     },
   },
 })

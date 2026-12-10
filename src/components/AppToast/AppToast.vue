@@ -12,22 +12,32 @@
         ref="toast"
         popover="manual"
         :class="style.appToast">
-        <PhCheckCircle :size="18" />
+        <PhWarningCircle
+          v-if="variant === 'error'"
+          :size="18" />
+        <PhCheckCircle
+          v-else-if="variant === 'success'"
+          :size="18" />
+        <PhInfo
+          v-else
+          :size="18" />
         {{ message }}
       </div>
     </Transition>
   </Teleport>
 </template>
 <script lang="ts">
-import { defineComponent } from 'vue'
-import { PhCheckCircle } from '@phosphor-icons/vue'
+import { defineComponent, type PropType } from 'vue'
+import type { ToastVariant } from '@/types/notification.types'
+import { PhCheckCircle, PhWarningCircle, PhInfo } from '@phosphor-icons/vue'
 import style from './AppToast.module.scss'
 
 export default defineComponent({
   name: 'AppToast',
-  components: { PhCheckCircle },
+  components: { PhCheckCircle, PhWarningCircle, PhInfo },
   props: {
     message: { type: String, default: '' },
+    variant: { type: String as PropType<ToastVariant>, default: 'info' },
   },
   data() {
     return {

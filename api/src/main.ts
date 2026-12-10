@@ -39,6 +39,11 @@ async function bootstrap() {
     type: VersioningType.URI,
     defaultVersion: '1',
   });
+
+  app.enableCors({
+    origin: ['http://localhost:3000', 'http://localhost:5173'],
+    credentials: true,
+  });
   app.use(cookieParser());
 
   await app.listen(process.env.PORT ?? 3000);

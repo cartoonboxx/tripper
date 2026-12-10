@@ -1,6 +1,15 @@
 import { expect, test } from '@playwright/test'
 
 test('dashboard has no demo records and retains standard checklists', async ({ page }) => {
+  await page.route('**/api/v1/users/me', (route) =>
+    route.fulfill({
+      json: { data: { id: 'user', name: '', email: '' } },
+      headers: {
+        'Access-Control-Allow-Origin': 'http://localhost:5173',
+        'Access-Control-Allow-Credentials': 'true',
+      },
+    }),
+  )
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   for (const [path, heading] of [

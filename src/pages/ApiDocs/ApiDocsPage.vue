@@ -141,8 +141,8 @@
           </table>
         </div>
         <p :class="style.caption">
-          Основные источники: src/types/trip.types.ts, src/stores/travel.ts, travel.state.ts,
-          travel.state.ts, формы поездок, событий, мест, чек-листов и расходов.
+          Основные источники: src/types/trip.types.ts, src/stores/travel.ts, формы поездок, событий,
+          мест, чек-листов и расходов.
         </p>
       </section>
       <section :class="style.panel">

@@ -43,7 +43,7 @@
         level="h1"
         :class="style.authHeading" />
       <form
-        @submit.prevent
+        @submit.prevent="authUser()"
         :class="sharedStyle.formStack">
         <Input
           v-model="name"
@@ -91,8 +91,8 @@
         </p>
         <Button
           type="submit"
-          size="lg"
-          disabled>
+          :disabled="submitting || !isFilled"
+          size="lg">
           Создать аккаунт
           <PhArrowRight :size="17" />
         </Button>
@@ -113,6 +113,8 @@ import { Input, Button, Checkbox } from '@/components/ui'
 import { useTravelStore } from '@/stores/travel'
 import sharedStyle from '@/styles/shared.module.scss'
 import style from '@/components/auth/AuthLayout/AuthLayout.module.scss'
+import { useUtilsStore } from '@/stores/utils'
+import apiModule, { ApiError } from '@/api/apiModule'
 
 export default defineComponent({
   name: 'RegistrationPage',
@@ -139,7 +141,30 @@ export default defineComponent({
     store(): ReturnType<typeof useTravelStore> {
       return useTravelStore()
     },
+    isFilled() {
+      return this.accepted && this.name && this.email && this.password
+    },
   },
-  methods: {},
+  methods: {
+    async authUser() {
+      if (this.submitting || !this.isFilled) return
+      this.error = ''
+      this.submitting = true
+      try {
+        await apiModule.post('/auth/registration', {
+          name: this.name,
+          email: this.email,
+          password: this.password,
+          accepted: this.accepted,
+        })
+        await this.$router.push('/dashboard')
+      } catch (error) {
+        if (!(error instanceof ApiError))
+          useUtilsStore().notify('Не удалось создать аккаунт.', 'error')
+      } finally {
+        this.submitting = false
+      }
+    },
+  },
 })
 </script>

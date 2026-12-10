@@ -6,7 +6,7 @@
       level="h1"
       :class="style.authHeading" />
     <form
-      @submit.prevent
+      @submit.prevent="login"
       :class="sharedStyle.formStack">
       <Input
         v-model="email"
@@ -31,7 +31,7 @@
       <Button
         type="submit"
         size="lg"
-        disabled>
+        :disabled="submitting || !isFilled">
         Войти
         <PhArrowRight :size="17" />
       </Button>
@@ -49,8 +49,10 @@ import AuthLayout from '@/components/auth/AuthLayout/AuthLayout.vue'
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import { Input, Button } from '@/components/ui'
 import { useTravelStore } from '@/stores/travel'
+import apiModule, { ApiError } from '@/api/apiModule.ts'
 import sharedStyle from '@/styles/shared.module.scss'
 import style from '@/components/auth/AuthLayout/AuthLayout.module.scss'
+import { useUtilsStore } from '@/stores/utils.ts'
 
 export default defineComponent({
   name: 'LoginPage',
@@ -72,7 +74,29 @@ export default defineComponent({
     store(): ReturnType<typeof useTravelStore> {
       return useTravelStore()
     },
+    isFilled() {
+      return this.email && this.password
+    },
   },
-  methods: {},
+  methods: {
+    async login() {
+      if (this.submitting || !this.isFilled) return
+      this.error = ''
+      this.submitting = true
+      try {
+        await apiModule.post('/auth/login', {
+          email: this.email,
+          password: this.password,
+        })
+
+        this.$router.push('/dashboard')
+      } catch (error) {
+        if (!(error instanceof ApiError))
+          useUtilsStore().notify('Не удалось войти в аккаунт.', 'error')
+      } finally {
+        this.submitting = false
+      }
+    },
+  },
 })
 </script>

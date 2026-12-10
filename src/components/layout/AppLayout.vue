@@ -82,7 +82,7 @@
                 Открыть профиль
               </Button>
               <Button
-                disabled
+                @click="toLogout"
                 variant="danger">
                 <PhSignOut :size="20" />
                 Выйти
@@ -129,6 +129,7 @@ import MobileNavigation from './MobileNavigation/MobileNavigation.vue'
 import { navigation } from '@/data/navigation.data'
 import { useTravelStore } from '@/stores/travel'
 import { markRawValue } from '@/utils/markRawValue'
+import apiModule from '@/api/apiModule.ts'
 
 export default defineComponent({
   name: 'AppLayout',
@@ -185,6 +186,10 @@ export default defineComponent({
     },
     updateOnline() {
       this.online = navigator.onLine
+    },
+    async toLogout() {
+      await apiModule.post('auth/logout')
+      this.$router.push('/')
     },
   },
   mounted() {

@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TripLayout from '@/components/trip/TripLayout/TripLayout.vue'
+import apiModule, { ApiError } from '@/api/apiModule.ts'
+import { useUtilsStore } from '@/stores/utils.ts'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   scrollBehavior: (to) => (to.hash ? { el: to.hash, top: 24 } : { top: 0 }),
@@ -36,6 +38,7 @@ const router = createRouter({
     {
       path: '/dashboard',
       component: AppLayout,
+      meta: { requiresAuth: true },
       children: [
         {
           path: '',
@@ -211,6 +214,32 @@ const router = createRouter({
     },
   ],
 })
+
+router.beforeEach(async (to) => {
+  const requiresAuth = to.matched.some((item) => item.meta.requiresAuth)
+
+  if (!requiresAuth) return true
+
+  try {
+    await apiModule.get('users/me', { notify: false })
+    return true
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return {
+        name: 'login',
+        query: { redirect: to.fullPath },
+      }
+    }
+
+    useUtilsStore().notify(
+      error instanceof ApiError ? error.message : 'Не удалось проверить сессию.',
+      'error',
+    )
+
+    return false
+  }
+})
+
 router.afterEach((to) => {
   document.title = `${to.meta.title || 'Путешествия'} — Tripper`
 })

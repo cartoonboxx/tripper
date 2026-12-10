@@ -179,3 +179,79 @@ Unit-тесты проверяют контракты Base/Style, события
 В `.prettierrc.json` включены `bracketSameLine: true`, `htmlWhitespaceSensitivity: "ignore"` и `singleAttributePerLine: true`. Открывающие и закрывающие угловые скобки не висят на отдельной строке. Запуск: `npm run format`; проверка: `npx prettier --check src`.
 
 Тесты карты запускают отдельный Vite на порту 5176 с фиктивным публичным токеном. Они используют настоящий Mapbox GL JS (WebGL, жесты, анимации и метки), но подменяют удалённый стиль и ответы Geocoding API локальными данными. Они не проверяют доступ к сервисам Mapbox: настоящий стиль, поиск и геокодирование необходимо проверить с токеном приложения.
+
+## Запросы к API
+
+Общий клиент находится в `src/api/apiModule.ts`. Адрес задаётся через
+`VITE_API_BASE_URL` в `.env` (по умолчанию `http://localhost:8000/api/v1`).
+Это публичная настройка Vite, которая применяется при сборке, включая Docker.
+Для разных адресов фронтенда и API сервер должен разрешать конкретный origin
+и запросы с cookie (`credentials: true` в CORS).
+
+```ts
+import apiModule, { ApiError, type ApiResponse } from '@/api/apiModule'
+import type { Trip } from '@/types/trip.types'
+
+// Ответ сервера сохраняется целиком, включая data и meta.
+const { data: trips } = await apiModule.get<ApiResponse<Trip[]>>('/trips', {
+  params: { archived: false, page: 1 },
+})
+
+const { data: trip } = await apiModule.post<ApiResponse<Trip>>('/trips', {
+  name: 'Поездка к морю',
+  start: '2027-06-01',
+  end: '2027-06-07',
+})
+await apiModule.patch(`/trips/${trip.id}`, { name: 'Новый маршрут' })
+await apiModule.delete(`/trips/${trip.id}`) // 204 возвращает undefined.
+
+const form = new FormData()
+form.append('file', file) // file — выбранный пользователем File.
+await apiModule.post('/media', form) // Content-Type браузер задаёт сам.
+
+const controller = new AbortController()
+const pending = apiModule.get('/places', { signal: controller.signal, timeout: 10000 })
+controller.abort()
+try {
+  await pending
+} catch (error) {
+  if (error instanceof ApiError && error.code !== 'ABORTED') {
+    console.error(error.message, error.status, error.code, error.requestId)
+  }
+}
+```
+
+Методы: `get`, `post`, `put`, `patch`, `delete`, а также
+`request<T>(method, path, body?, options?)`. Пути указываются относительно базы,
+параметры запроса — через `params`; массивы передаются повторяющимися ключами.
+Для скачивания файла используйте `responseType: 'blob'`, для текста — `'text'`.
+JSON-ответы типизируются параметром `<T>`, без проверки структуры во время выполнения.
+
+Cookie передаются автоматически. Перед изменяющими запросами клиент получает
+CSRF-токен, использует один запрос для параллельных обращений и обновляет токен
+после входа/выхода. При явном отказе CSRF-защиты разрешена одна повторная попытка;
+другие ошибки и сетевые сбои не вызывают повторной отправки изменений.
+Для отдельного endpoint без CSRF-защиты можно передать `{ csrf: false }`.
+
+Все ошибки представлены `ApiError`: `status` содержит HTTP-статус (0 для ошибок
+транспорта), `details` — тело ошибки сервера. Для сетевого сбоя используется
+`NETWORK_ERROR`, для таймаута — `TIMEOUT`, отмены — `ABORTED`, некорректного
+ответа — `INVALID_RESPONSE`. Клиент сам не меняет маршруты или состояние
+пользователя: обработка `401` и переход на вход остаются задачей приложения.
+
+Уведомления находятся в `src/stores/utils.ts`:
+
+```ts
+import { useUtilsStore } from '@/stores/utils'
+
+useUtilsStore().notify('Изменения сохранены', 'success')
+useUtilsStore().notify('Не удалось сохранить', 'error')
+useUtilsStore().notify('Данные обновлены') // info
+useUtilsStore().clearNotification()
+```
+
+Общий `apiModule` автоматически показывает окончательные ошибки через toast.
+Отмена запроса не вызывает уведомления. Для собственной обработки ошибки
+используйте `{ notify: false }` в опциях запроса. Ошибка всё равно выбрасывается,
+поэтому вызывающий код должен обработать её через `try/catch`.
+В `createApiModule` обработчик уведомлений можно задать опцией `onError`.
