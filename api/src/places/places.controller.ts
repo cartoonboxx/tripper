@@ -1,5 +1,7 @@
+import { SessionGuard } from '../sessions/session.guard.js';
 import {
   Controller,
+  UseGuards,
   Get,
   Post,
   Body,
@@ -18,6 +20,7 @@ import { CreatePlaceDto } from './dto/create-place.dto.js';
 import { UpdatePlaceDto } from './dto/update-place.dto.js';
 
 @Controller('places')
+@UseGuards(SessionGuard)
 export class PlacesController {
   constructor(private readonly placesService: PlacesService) {}
 

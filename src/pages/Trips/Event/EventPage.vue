@@ -34,6 +34,9 @@
             <PhCalendarDots :size="17" />
             {{ shortDate(event.day) }} · {{ event.start }} —
             {{ event.end }}
+            <span v-if="event.endDay && event.endDay !== event.day">
+              · {{ shortDate(event.endDay) }}
+            </span>
           </p>
           <p>
             <PhMapPin :size="17" />
@@ -60,7 +63,8 @@
       :event="event"
       :trip-id="tripId"
       :day="event?.day || day"
-      @close="close" />
+      @close="close"
+      @saved="saved" />
   </section>
 </template>
 <script lang="ts">
@@ -69,6 +73,7 @@ import sharedStyle from '@/styles/shared.module.scss'
 import style from './EventPage.module.scss'
 import { defineComponent, markRaw } from 'vue'
 import { PhArrowLeft, PhCalendarDots, PhMapPin, PhPencilSimple } from '@phosphor-icons/vue'
+import type { PlanEvent } from '@/types/trip.types'
 import { shortDate } from '@/composables/format'
 import { Button, Badge, EmptyState } from '@/components/ui'
 import EventForm from '@/components/trip/EventForm/EventForm.vue'
@@ -112,6 +117,10 @@ export default defineComponent({
     },
   },
   methods: {
+    saved(event: PlanEvent) {
+      this.editing = false
+      this.router.push(`/dashboard/trips/${this.tripId}/events/${event.id}`)
+    },
     shortDate,
     close() {
       this.editing = false

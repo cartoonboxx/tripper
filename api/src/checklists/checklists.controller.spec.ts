@@ -1,3 +1,4 @@
+import { SessionGuard } from '../sessions/session.guard.js';
 import { ValidationPipe } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -20,7 +21,10 @@ beforeAll(async () => {
   const module = await Test.createTestingModule({
     controllers: [ChecklistsController],
     providers: [{ provide: ChecklistsService, useValue: service }],
-  }).compile();
+  })
+    .overrideGuard(SessionGuard)
+    .useValue({ canActivate: () => true })
+    .compile();
   app = module.createNestApplication();
   app.use((req: { user?: { id: string } }, _res: unknown, next: () => void) => {
     req.user = { id: 'owner' };

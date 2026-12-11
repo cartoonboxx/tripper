@@ -1,5 +1,6 @@
 # Tripper conventions
 
+- Follow the user's existing code style when writing or refactoring code. Read nearby code first and match its naming, imports, method structure, control flow and formatting. Prefer straightforward methods and explicit `if/else` branches; avoid unnecessary abstractions, nested async functions and complex ternaries. Apply the same style to new files.
 - Write Vue components with `defineComponent` and Options API (`props`, `data`, `computed`, `methods`, `watch`, lifecycle hooks). Do not use `setup` or `<script setup>`.
 - Order Vue single-file component blocks as `<template>`, then `<script>`, then `<style>` if present.
 - Do not add marker attributes such as `data-ui`, `data-current`, or `tabindex`. Prefer CSS module classes and native elements (including `dialog`).

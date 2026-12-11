@@ -8,11 +8,32 @@ import { DataSource, IsNull, MoreThan, QueryFailedError } from 'typeorm';
 import { isUUID } from 'class-validator';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { GetCategoriesQueryDto } from './dto/get-categories-query.dto.js';
+import { defaultCategories } from './default-categories.data.js';
+import type { CategoryDomain } from './entities/category.entity.js';
 import { CategoriesEntity } from './entities/category.entity.js';
 
 @Injectable()
 export class CategoriesService {
   constructor(private readonly dataSource: DataSource) {}
+
+  private async ensureDefaultCategories() {
+    const categories = (Object.keys(defaultCategories) as CategoryDomain[]).flatMap((domain) =>
+      defaultCategories[domain].map((name) => ({
+        ownerId: null,
+        domain,
+        name,
+        isActive: true,
+      })),
+    );
+
+    await this.dataSource
+      .getRepository(CategoriesEntity)
+      .createQueryBuilder()
+      .insert()
+      .values(categories)
+      .orIgnore()
+      .execute();
+  }
 
   private categoryData(category: CategoriesEntity) {
     return {
@@ -61,6 +82,8 @@ export class CategoriesService {
         throw new UnprocessableEntityException('Некорректный курсор');
       }
     }
+    if (!query.cursor) await this.ensureDefaultCategories();
+
     const limit = query.limit ?? 50;
     const filters = {
       isActive: true,

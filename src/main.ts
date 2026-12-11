@@ -4,10 +4,13 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import AppLink from '@/components/navigation/AppLink.vue'
 import router from './router'
+import { installStores } from '@/plugins/stores'
 
 const app = createApp(App)
 
-app.use(createPinia())
+const pinia = createPinia()
+app.use(pinia)
+app.use(installStores, pinia)
 app.use(router)
 app.component('AppLink', AppLink)
 

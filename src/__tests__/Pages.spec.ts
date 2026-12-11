@@ -48,14 +48,14 @@ describe('read-only pages', () => {
     expect(
       wrapper.vm.expenses.every((expense) => expense.tripId === wrapper.vm.expenseTripId),
     ).toBe(true)
-    for (const method of ['save', 'removeExpense']) expect(wrapper.vm).not.toHaveProperty(method)
+    for (const method of ['save']) expect(wrapper.vm).not.toHaveProperty(method)
     expect(
       wrapper
         .findAll('button-stub[type=submit]')
         .every((button) => button.attributes('disabled') !== undefined),
     ).toBe(true)
   })
-  it('keeps settings forms without save handlers', () => {
+  it('keeps unfinished settings controls disabled', () => {
     const wrapper = shallowMount(Settings, { global: { ...global, renderStubDefaultSlot: true } })
     expect(wrapper.vm.store.profile.name).toBe('')
     expect(
@@ -63,7 +63,7 @@ describe('read-only pages', () => {
         .findAll('button-stub[type=submit]')
         .every((button) => button.attributes('disabled') !== undefined),
     ).toBe(true)
-    for (const method of ['save', 'changePassword', 'addCategory', 'removeCategory'])
+    for (const method of ['save', 'changePassword', 'removeCategory'])
       expect(wrapper.vm).not.toHaveProperty(method)
   })
 })

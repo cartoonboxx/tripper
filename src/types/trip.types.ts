@@ -17,6 +17,7 @@ export interface PlanEvent {
   id: string
   tripId: string
   day: string
+  endDay?: string
   title: string
   start: string
   end: string
@@ -58,6 +59,7 @@ export interface Participant {
   color: string
 }
 export interface Expense {
+  categoryId?: string | null
   id: string
   tripId: string
   title: string
@@ -67,6 +69,7 @@ export interface Expense {
 export interface Profile {
   name: string
   email: string
+  avatarColor: string
 }
 export interface SelectOption {
   label: string

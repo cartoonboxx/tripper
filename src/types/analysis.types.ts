@@ -3,6 +3,7 @@ export interface AnalysisEvent {
   title: string
   start: string
   end: string
+  endDay?: string
   place: string
   description: string
   category: string

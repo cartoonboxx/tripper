@@ -49,31 +49,29 @@
         <p
           v-if="canEdit && events.length > 1"
           :class="style.reorderHint">
-          Зажмите карточку мышью и перетащите её на нужное место.
+          Кнопки «Раньше» и «Позже» меняют события местами во временных слотах.
         </p>
       </div>
+      <p
+        v-if="error"
+        :class="sharedStyle.errorText">
+        {{ error }}
+      </p>
       <div
         v-if="events.length"
         :class="style.eventList">
-        <TransitionGroup
-          tag="div"
-          :class="style.eventList"
-          :move-class="style.eventMove">
+        <div :class="style.eventList">
           <div
-            v-for="event in displayedEvents"
+            v-for="(event, index) in events"
             :key="event.id"
-            :class="[style.eventSlot, draggedEventId === event.id && style.isPlaceholder]"
-            :style="draggedEventId === event.id ? { height: `${dragHeight}px` } : undefined">
-            <article
-              :class="[
-                style.eventCard,
-                canEdit && events.length > 1 && style.isMovable,
-                draggedEventId === event.id && style.isDragging,
-              ]"
-              :style="draggedEventId === event.id ? draggedCardStyle : undefined">
+            :class="style.eventSlot">
+            <article :class="style.eventCard">
               <div :class="style.eventTime">
                 <strong>{{ event.start }}</strong>
                 <span>{{ event.end }}</span>
+                <small v-if="event.endDay && event.endDay !== event.day">
+                  {{ shortDate(event.endDay) }}
+                </small>
                 <span :class="style.timeDot" />
               </div>
               <button
@@ -100,21 +98,39 @@
                 v-if="canEdit"
                 :class="style.eventActions">
                 <Button
+                  v-if="events.length > 1"
                   variant="ghost"
-                  icon-only
-                  @click="edit(event)">
-                  <PhPencilSimple :size="16" />
+                  size="sm"
+                  :disabled="reordering || index === 0"
+                  @click="moveEvent(index, -1)">
+                  Раньше
+                </Button>
+                <Button
+                  v-if="events.length > 1"
+                  variant="ghost"
+                  size="sm"
+                  :disabled="reordering || index === events.length - 1"
+                  @click="moveEvent(index, 1)">
+                  Позже
                 </Button>
                 <Button
                   variant="ghost"
-                  icon-only
+                  :disabled="reordering"
+                  @click="edit(event)">
+                  <PhPencilSimple :size="16" />
+                  Изменить
+                </Button>
+                <Button
+                  variant="ghost"
+                  :disabled="reordering"
                   @click="deleting = event">
                   <PhTrash :size="16" />
+                  Удалить
                 </Button>
               </div>
             </article>
           </div>
-        </TransitionGroup>
+        </div>
         <div :class="style.scheduleEnd">
           <span />
           {{ events.length }} события · {{ shortDate(selectedDay) }}
@@ -160,7 +176,8 @@
       :trip-id="tripId"
       :day="selectedDay"
       :event="editing"
-      @close="creating = false" />
+      @close="creating = false"
+      @saved="eventSaved" />
     <Drawer
       :open="!!detail"
       :title="detail?.title || 'Событие'"
@@ -182,6 +199,9 @@
           <p>
             <PhClock :size="17" />
             {{ detail.start }} — {{ detail.end }}
+            <span v-if="detail.endDay && detail.endDay !== detail.day">
+              · {{ shortDate(detail.endDay) }}
+            </span>
           </p>
           <p>
             <PhMapPin :size="17" />
@@ -218,18 +238,25 @@
     <Modal
       :open="!!deleting"
       title="Удалить событие?"
-      @close="deleting = undefined">
+      @close="closeDelete">
       <p :class="sharedStyle.subtle">«{{ deleting?.title }}» будет удалено из плана поездки.</p>
+      <p
+        v-if="deleteError"
+        :class="sharedStyle.errorText">
+        {{ deleteError }}
+      </p>
       <div :class="sharedStyle.formActions">
         <Button
           variant="secondary"
-          @click="deleting = undefined">
+          :disabled="deletingEvent"
+          @click="closeDelete">
           Отмена
         </Button>
         <Button
-          disabled
-          variant="danger">
-          Удалить
+          :disabled="deletingEvent"
+          variant="danger"
+          @click="deleteEvent">
+          {{ deletingEvent ? 'Удаляем…' : 'Удалить' }}
         </Button>
       </div>
     </Modal>
@@ -239,7 +266,7 @@
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import sharedStyle from '@/styles/shared.module.scss'
 import style from './TripSchedule.module.scss'
-import { defineComponent, markRaw, type CSSProperties } from 'vue'
+import { defineComponent, markRaw } from 'vue'
 import {
   PhCalendarDots,
   PhClock,
@@ -290,22 +317,10 @@ export default defineComponent({
       sharedStyle,
       style,
       selectedDay: '',
-      eventCards: markRaw(new Map<string, HTMLElement>()),
-      heldEventId: '',
-      draggedEventId: '',
-      previewIds: [] as string[],
-      dragWidth: 0,
-      dragHeight: 0,
-      dragOffsetX: 0,
-      dragOffsetY: 0,
-      pointerId: null as number | null,
-      suppressClickUntil: 0,
-      dragX: 0,
-      dragY: 0,
-      pressX: 0,
-      pressY: 0,
-      pressTimer: null as ReturnType<typeof setTimeout> | null,
-      scrollFrame: null as number | null,
+      error: '',
+      deleteError: '',
+      deletingEvent: false,
+      reordering: false,
       creating: false,
       editing: undefined as PlanEvent | undefined,
       detail: undefined as PlanEvent | undefined,
@@ -316,22 +331,6 @@ export default defineComponent({
   computed: {
     detailPlace() {
       return this.detail ? this.store.placeForEvent(this.detail) : undefined
-    },
-    displayedEvents(): PlanEvent[] {
-      if (!this.draggedEventId) return this.events
-      const byId = new Map(this.events.map((event) => [event.id, event]))
-      return this.previewIds
-        .map((id) => byId.get(id))
-        .filter((event): event is PlanEvent => !!event)
-    },
-    draggedCardStyle(): CSSProperties | undefined {
-      if (!this.draggedEventId) return undefined
-      return {
-        width: `${this.dragWidth}px`,
-        height: `${this.dragHeight}px`,
-        left: `${this.dragX - this.dragOffsetX}px`,
-        top: `${this.dragY - this.dragOffsetY}px`,
-      }
     },
     scheduleDays() {
       return this.days.map((day, index) => ({
@@ -361,11 +360,57 @@ export default defineComponent({
     events() {
       return this.store.events
         .filter((e) => e.tripId === this.tripId && e.day === this.selectedDay)
-        .sort((a, b) => a.start.localeCompare(b.start))
+        .sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id))
     },
   },
 
   methods: {
+    eventSaved(event: PlanEvent) {
+      this.creating = false
+      this.editing = undefined
+      this.selectedDay = event.day
+    },
+    closeDelete() {
+      if (this.deletingEvent) return
+      this.deleting = undefined
+      this.deleteError = ''
+    },
+    async deleteEvent() {
+      if (!this.deleting || this.deletingEvent) return
+      this.deletingEvent = true
+      this.deleteError = ''
+      const event = this.deleting
+
+      try {
+        await this.$travelStore.deleteEvent(this.tripId, event.id)
+        if (this.detail?.id === event.id) this.detail = undefined
+        this.deleting = undefined
+        this.$utilsStore.notify('Событие удалено', 'success')
+      } catch (error) {
+        this.deleteError = error instanceof Error ? error.message : 'Не удалось удалить событие.'
+      } finally {
+        this.deletingEvent = false
+      }
+    },
+    async moveEvent(index: number, direction: number) {
+      if (this.reordering || !this.canEdit) return
+      const ids = this.events.map((event) => event.id)
+      const target = index + direction
+      if (!ids[index] || !ids[target]) return
+      const id = ids[index]!
+      ids[index] = ids[target]!
+      ids[target] = id
+
+      this.reordering = true
+      this.error = ''
+      try {
+        await this.$travelStore.reorderEvents(this.tripId, this.selectedDay, ids)
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'Не удалось изменить порядок событий.'
+      } finally {
+        this.reordering = false
+      }
+    },
     createEvent() {
       this.editing = undefined
       this.creating = true
@@ -385,12 +430,23 @@ export default defineComponent({
     },
   },
   watch: {
+    days: {
+      handler() {
+        if (!this.isToday && !this.days.includes(this.selectedDay)) {
+          this.selectedDay = this.days[0] || ''
+        }
+      },
+      immediate: true,
+    },
+    deleting() {
+      this.deleteError = ''
+    },
     isToday: {
       handler(today: boolean) {
         if (today) {
           this.selectedDay = localToday()
         } else if (!this.days.includes(this.selectedDay)) {
-          this.selectedDay = this.days[1] || this.days[0] || ''
+          this.selectedDay = this.days[0] || ''
         }
       },
       immediate: true,

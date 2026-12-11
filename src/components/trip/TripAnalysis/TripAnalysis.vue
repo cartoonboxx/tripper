@@ -90,7 +90,14 @@
       <strong>≈ {{ money(total) }}</strong>
     </div>
     <template #footer>
-      <Button disabled>
+      <Button
+        :disabled="
+          running ||
+          reportRows.some((row) => row.pending) ||
+          !reportRows.length ||
+          trip.role !== 'organizer'
+        "
+        @click="calculate">
         <PhCalculator :size="17" />
         {{
           running
@@ -152,10 +159,7 @@ export default defineComponent({
           saved,
           current: saved?.fingerprint === analysisFingerprint(input),
           pending: !!this.analysisStore.pending[key],
-          error:
-            saved?.fingerprint === analysisFingerprint(input)
-              ? ''
-              : this.analysisStore.errors[key] || '',
+          error: this.analysisStore.errors[key] || '',
         }
       })
     },
@@ -180,13 +184,34 @@ export default defineComponent({
       )
     },
   },
+  watch: {
+    reportDate() {
+      if (this.reportOpen) this.loadReport()
+    },
+  },
   methods: {
+    async loadReport() {
+      await Promise.all(this.reportRows.map((row) => this.analysisStore.loadDay(row.input)))
+    },
+    async calculate() {
+      if (this.running || this.trip.role !== 'organizer') return
+      this.running = true
+      const rows = [...this.reportRows]
+      try {
+        for (const row of rows) {
+          await this.analysisStore.loadDay(row.input, true)
+        }
+      } finally {
+        this.running = false
+      }
+    },
     money,
     shortDate,
     dayTotal,
     openReport(scope: 'all' | 'day', date?: string) {
       this.reportDate = scope === 'day' ? date || this.selectedDay : ''
       this.reportOpen = true
+      this.loadReport()
     },
 
     rowStatus(row: AnalysisDayRow) {

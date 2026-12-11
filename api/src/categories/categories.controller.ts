@@ -1,5 +1,7 @@
+import { SessionGuard } from '../sessions/session.guard.js';
 import {
   Controller,
+  UseGuards,
   Get,
   Post,
   Body,
@@ -16,6 +18,7 @@ import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { GetCategoriesQueryDto } from './dto/get-categories-query.dto.js';
 
 @Controller('categories')
+@UseGuards(SessionGuard)
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 

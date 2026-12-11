@@ -154,7 +154,8 @@
     </div>
     <TripForm
       :open="creating"
-      @close="creating = false" />
+      @close="creating = false"
+      @saved="creating = false" />
   </div>
 </template>
 <script lang="ts">

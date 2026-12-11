@@ -10,17 +10,42 @@ const category = {
   isActive: true,
 };
 function fixture() {
+  const insert = {
+    insert: vi.fn().mockReturnThis(),
+    values: vi.fn().mockReturnThis(),
+    orIgnore: vi.fn().mockReturnThis(),
+    execute: vi.fn().mockResolvedValue({}),
+  };
   const repo = {
+    createQueryBuilder: vi.fn().mockReturnValue(insert),
     create: vi.fn((value: object) => value),
     save: vi.fn().mockResolvedValue(category),
     find: vi.fn().mockResolvedValue([category]),
     update: vi.fn().mockResolvedValue({ affected: 1 }),
   };
   const source = { getRepository: vi.fn().mockReturnValue(repo) };
-  return { service: new CategoriesService(source as unknown as DataSource), repo, source };
+  return { service: new CategoriesService(source as unknown as DataSource), repo, source, insert };
 }
 
 describe('CategoriesService', () => {
+  it('ensures system defaults exist before listing and ignores existing rows', async () => {
+    const { service, repo, insert } = fixture();
+    await service.findAll('owner', {});
+    expect(insert.values).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        { ownerId: null, domain: 'expenses', name: 'Проживание', isActive: true },
+        { ownerId: null, domain: 'expenses', name: 'Транспорт', isActive: true },
+        { ownerId: null, domain: 'expenses', name: 'Питание', isActive: true },
+        { ownerId: null, domain: 'places', name: 'Музей', isActive: true },
+      ]),
+    );
+    expect(insert.orIgnore).toHaveBeenCalled();
+    expect(insert.execute.mock.invocationCallOrder[0]).toBeLessThan(
+      repo.find.mock.invocationCallOrder[0],
+    );
+    await service.findAll('owner', {});
+    expect(insert.orIgnore).toHaveBeenCalledTimes(2);
+  });
   it('creates an active category owned by the session user', async () => {
     const { service, repo } = fixture();
     await expect(service.create('owner', { domain: 'places', name: 'Парк' })).resolves.toEqual({

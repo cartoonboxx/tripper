@@ -1,5 +1,7 @@
+import { SessionGuard } from '../sessions/session.guard.js';
 import {
   Controller,
+  UseGuards,
   Get,
   Post,
   Body,
@@ -25,6 +27,7 @@ import {
 import { UpdateChecklistDto } from './dto/update-checklist.dto.js';
 
 @Controller('checklists')
+@UseGuards(SessionGuard)
 export class ChecklistsController {
   constructor(private readonly checklistsService: ChecklistsService) {}
 

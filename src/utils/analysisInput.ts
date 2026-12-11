@@ -28,6 +28,7 @@ export function createAnalysisInput(
           title: event.title,
           start: event.start,
           end: event.end,
+          endDay: event.endDay || event.day,
           place: event.place,
           description: event.description,
           category: place?.category || '',

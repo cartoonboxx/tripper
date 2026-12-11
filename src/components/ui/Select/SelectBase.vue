@@ -21,18 +21,18 @@
           <select
             v-bind="controlAttrs"
             :id="controlId"
-            :value="modelValue"
+            :value="selectedValue"
             :disabled="disabled"
             :required="required"
             @pointerdown.prevent="focusControl"
             @mousedown.prevent
             @click.prevent="toggle"
             @keydown="triggerKey($event, toggle)"
-            @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)">
+            @change="choose(($event.target as HTMLSelectElement).value)">
             <option
               v-for="option in options"
-              :key="option.value"
-              :value="option.value"
+              :key="optionValue(option.value)"
+              :value="optionValue(option.value)"
               :disabled="option.disabled">
               {{ option.label }}
             </option>
@@ -48,19 +48,19 @@
         @keydown="moveOption">
         <button
           v-for="option in options"
-          :key="option.value"
+          :key="optionValue(option.value)"
           type="button"
           :disabled="option.disabled || disabled"
           :class="[
             style.option,
             appearance.option,
-            option.value === modelValue && style.isSelected,
-            option.value === modelValue && appearance.isSelected,
+            optionValue(option.value) === selectedValue && style.isSelected,
+            optionValue(option.value) === selectedValue && appearance.isSelected,
           ]"
-          @click="choose(option.value)">
+          @click="choose(optionValue(option.value))">
           <span>{{ option.label }}</span>
           <PhCheck
-            v-if="option.value === modelValue"
+            v-if="optionValue(option.value) === selectedValue"
             :size="18" />
         </button>
         <p
@@ -76,6 +76,7 @@
 import style from './SelectBase.module.scss'
 import { defineComponent, type StyleValue } from 'vue'
 import { createId } from '@/utils/createId'
+import type { SelectValue } from './Select.types'
 import { componentProps } from './Select.props'
 import FloatingPopup from '../FloatingPopup/FloatingPopupStyle.vue'
 import { PhCaretDown, PhCheck } from '@phosphor-icons/vue'
@@ -86,6 +87,10 @@ export default defineComponent({
   inheritAttrs: false,
   props: componentProps,
   computed: {
+    selectedValue(): string {
+      if (!this.modelValue) return ''
+      return this.optionValue(this.modelValue)
+    },
     rootStyle(): StyleValue {
       return this.$attrs.style as StyleValue
     },
@@ -120,6 +125,11 @@ export default defineComponent({
     },
   },
   methods: {
+    optionValue(value: SelectValue): string {
+      if (value === null) return ''
+      if (typeof value === 'string') return value
+      return value.id
+    },
     focusControl(event: Event) {
       const control = event.currentTarget as HTMLSelectElement
       control.focus({ preventScroll: true })
@@ -130,12 +140,11 @@ export default defineComponent({
       if (!this.disabled) toggle()
     },
     choose(value: string) {
-      if (
-        this.disabled ||
-        !this.options.some((option) => option.value === value && !option.disabled)
-      )
-        return
-      this.$emit('update:modelValue', value)
+      if (this.disabled) return
+      const option = this.options.find((option) => this.optionValue(option.value) === value)
+      if (!option || option.disabled) return
+
+      this.$emit('update:modelValue', option.value)
       this.open = false
     },
     moveOption(event: KeyboardEvent) {

@@ -6,11 +6,11 @@ export function shortDate(value: string) {
 export function dateRange(start: string, end: string) {
   return `${shortDate(start)} — ${shortDate(end)} ${new Date(end).getFullYear()}`
 }
-export function money(value: number) {
+export function money(value: number, maximumFractionDigits = 0) {
   return new Intl.NumberFormat('ru-RU', {
     style: 'currency',
     currency: 'RUB',
-    maximumFractionDigits: 0,
+    maximumFractionDigits,
   }).format(value)
 }
 export function tripDays(start: string, end: string) {

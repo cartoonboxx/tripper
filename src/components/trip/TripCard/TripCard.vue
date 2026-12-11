@@ -85,7 +85,8 @@
     <TripForm
       :open="editing"
       :trip="trip"
-      @close="editing = false" />
+      @close="editing = false"
+      @saved="editing = false" />
   </Card>
 </template>
 <script lang="ts">

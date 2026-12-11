@@ -1,15 +1,14 @@
 <template>
   <RouterView />
   <AppToast
-    :key="store.notificationId"
-    :message="store.toast"
-    :variant="store.toastVariant" />
+    :key="$utilsStore.notificationId"
+    :message="$utilsStore.toast"
+    :variant="$utilsStore.toastVariant" />
 </template>
 <script lang="ts">
 import { installPressFeedback } from '@/utils/pressFeedback'
 import { defineComponent } from 'vue'
 import AppToast from '@/components/AppToast/AppToast.vue'
-import { useUtilsStore } from '@/stores/utils'
 
 export default defineComponent({
   name: 'App',
@@ -24,11 +23,6 @@ export default defineComponent({
   },
   beforeUnmount() {
     this.removePressFeedback?.()
-  },
-  computed: {
-    store(): ReturnType<typeof useUtilsStore> {
-      return useUtilsStore()
-    },
   },
   provide() {
     return { size: 20, weight: 'regular' }

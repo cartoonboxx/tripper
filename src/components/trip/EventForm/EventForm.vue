@@ -2,40 +2,64 @@
   <Modal
     :open="open"
     :title="event ? 'Редактирование' : 'Добавление'"
-    @close="$emit('close')">
+    @close="close">
     <form
-      @submit.prevent
+      @submit.prevent="createOrSaveEvent"
       :class="sharedStyle.formStack">
       <Input
         v-model="form.title"
         label="Название"
         placeholder="Что запланируем?"
+        maxlength="160"
+        :disabled="saving"
         required />
+      <div :class="sharedStyle.formRow">
+        <Input
+          v-model="form.day"
+          label="Дата начала"
+          type="date"
+          :min="trip?.start"
+          :max="trip?.end"
+          :disabled="saving"
+          required />
+        <Input
+          v-model="form.endDay"
+          label="Дата окончания"
+          type="date"
+          :min="form.day"
+          :max="trip?.end"
+          :disabled="saving"
+          required />
+      </div>
       <div :class="sharedStyle.formRow">
         <Input
           :model-value="form.start"
           @update:model-value="updateStart"
           label="Начало"
           type="time"
+          :disabled="saving"
           required />
         <Input
           v-model="form.end"
           label="Окончание"
           type="time"
+          :disabled="saving"
           required />
       </div>
       <p
-        v-if="endsNextDay"
+        v-if="form.endDay > form.day"
         :class="sharedStyle.formHelp">
-        Окончание на следующий день.
+        Окончание в другой день.
       </p>
       <Select
         v-model="selectedPlaceId"
         label="Место"
+        :disabled="saving"
         :options="places" />
       <Input
         v-model="form.description"
         type="textarea"
+        :disabled="saving"
         label="Описание"
         placeholder="Билеты, заметки, важные детали…" />
       <PhotoUpload
@@ -59,12 +83,13 @@
       <div :class="sharedStyle.formActions">
         <Button
           variant="secondary"
-          @click="$emit('close')">
+          @click="close"
+          :disabled="saving">
           Отмена
         </Button>
         <Button
           type="submit"
-          disabled>
+          :disabled="saving">
           {{ event ? 'Сохранить' : 'Добавить' }}
         </Button>
       </div>
@@ -83,7 +108,7 @@ export default defineComponent({
   name: 'EventForm',
   components: { Modal, Input, Select, Button, PhotoUpload },
   props: componentProps,
-  emits: ['close'],
+  emits: ['close', 'saved'],
   data() {
     return {
       sharedStyle,
@@ -92,9 +117,11 @@ export default defineComponent({
       imageLoading: false,
       photoRequest: 0,
       error: '',
+      saving: false,
       form: {
         title: '',
         day: '',
+        endDay: '',
         start: '10:00',
         end: '11:00',
         place: '',
@@ -104,9 +131,6 @@ export default defineComponent({
     }
   },
   computed: {
-    endsNextDay(): boolean {
-      return this.form.start >= '23:00' && this.form.end === `00:${this.form.start.slice(3)}`
-    },
     store(): ReturnType<typeof useTravelStore> {
       return useTravelStore()
     },
@@ -125,8 +149,15 @@ export default defineComponent({
           value: place.id,
         })),
       ]
-      if (this.event?.place && this.selectedPlaceId === 'legacy')
+      if (
+        this.event?.placeId &&
+        !this.store.places.some((place) => place.id === this.event?.placeId)
+      ) {
+        options.push({ label: this.event.place || 'Место события', value: this.event.placeId })
+      }
+      if (this.event?.place && this.selectedPlaceId === 'legacy') {
         options.push({ label: this.event.place, value: 'legacy' })
+      }
       return options
     },
     selectedPlace() {
@@ -137,14 +168,77 @@ export default defineComponent({
     this.photoRequest += 1
   },
   methods: {
+    close() {
+      if (!this.saving) this.$emit('close')
+    },
+    async createOrSaveEvent() {
+      if (this.saving) return
+      this.error = ''
+      if (!this.form.title.trim()) {
+        this.error = 'Укажите название события.'
+        return
+      }
+      if (!this.trip || this.form.day < this.trip.start || this.form.endDay > this.trip.end) {
+        this.error = 'Даты события должны быть в пределах поездки.'
+        return
+      }
+      if (
+        !this.form.day ||
+        !this.form.endDay ||
+        this.form.endDay < this.form.day ||
+        (this.form.day === this.form.endDay && this.form.end <= this.form.start)
+      ) {
+        this.error = 'Окончание события должно быть позже начала.'
+        return
+      }
+
+      let placeId: string | null = this.selectedPlaceId
+      if (!placeId || placeId === 'legacy') placeId = null
+      let placeLabel = this.selectedPlace?.name || this.form.place
+      if (!this.selectedPlaceId) placeLabel = ''
+
+      this.saving = true
+      try {
+        const event = await this.$travelStore.saveEvent(
+          this.tripId,
+          {
+            title: this.form.title.trim(),
+            startDate: this.form.day,
+            startTime: this.form.start,
+            endDate: this.form.endDay,
+            endTime: this.form.end,
+            placeId,
+            placeLabelSnapshot: placeLabel || null,
+            description: this.form.description,
+            photo: this.form.image,
+          },
+          this.event?.id,
+        )
+        this.$utilsStore.notify(this.event ? 'Событие сохранено' : 'Событие добавлено', 'success')
+        this.$emit('saved', event)
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'Не удалось сохранить событие.'
+      } finally {
+        this.saving = false
+      }
+    },
     updateStart(value: string | number) {
       this.form.start = String(value)
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.form.start)) return
       const hour = (Number(this.form.start.slice(0, 2)) + 1) % 24
       this.form.end = `${String(hour).padStart(2, '0')}:${this.form.start.slice(3)}`
+      this.form.endDay = this.form.day
+      if (hour === 0) {
+        const nextDay = new Date(`${this.form.day}T12:00:00`)
+        nextDay.setDate(nextDay.getDate() + 1)
+        this.form.endDay = nextDay.toLocaleDateString('sv-SE')
+      }
     },
   },
   watch: {
+    'form.day'(day: string, previous: string) {
+      if (this.form.endDay === previous || this.form.endDay < day) this.form.endDay = day
+    },
     open: {
       handler(open: boolean) {
         this.photoRequest += 1
@@ -156,6 +250,7 @@ export default defineComponent({
             {
               title: '',
               day: this.day,
+              endDay: this.event?.endDay || this.event?.day || this.day,
               start: '10:00',
               end: '11:00',
               place: '',
@@ -164,13 +259,15 @@ export default defineComponent({
             },
             this.event || {},
           )
-          const matches = this.store.places.filter((place) => place.name === this.event?.place)
-          const place = this.event?.placeId
-            ? this.store.places.find((place) => place.id === this.event?.placeId)
-            : matches.length === 1
-              ? matches[0]
-              : undefined
-          this.selectedPlaceId = place?.id || (this.event?.place ? 'legacy' : '')
+          this.selectedPlaceId = this.event?.placeId || ''
+          if (!this.selectedPlaceId && this.event?.place) {
+            const matches = this.store.places.filter((place) => place.name === this.event?.place)
+            if (matches.length === 1) {
+              this.selectedPlaceId = matches[0]!.id
+            } else {
+              this.selectedPlaceId = 'legacy'
+            }
+          }
           this.error = ''
         }
       },

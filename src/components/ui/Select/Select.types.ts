@@ -1,12 +1,14 @@
+export type SelectValue = string | { id: string } | null
+
 export interface SelectProps {
-  modelValue?: string
+  modelValue?: SelectValue
   size?: 'sm' | 'md' | 'lg'
   label?: string
-  options: { label: string; value: string; disabled?: boolean }[]
+  options: { label: string; value: SelectValue; disabled?: boolean }[]
   disabled?: boolean
   required?: boolean
 }
 
 export interface SelectEmits {
-  'update:modelValue': [value: string]
+  'update:modelValue': [value: SelectValue]
 }

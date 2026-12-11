@@ -2,6 +2,9 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TripLayout from '@/components/trip/TripLayout/TripLayout.vue'
 import apiModule, { ApiError } from '@/api/apiModule.ts'
+import { useTravelStore } from '@/stores/travel'
+import type { ApiProfile } from '@/types/travelApi.types'
+import type { ApiResponse } from '@/api/apiModule'
 import { useUtilsStore } from '@/stores/utils.ts'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -221,10 +224,12 @@ router.beforeEach(async (to) => {
   if (!requiresAuth) return true
 
   try {
-    await apiModule.get('users/me', { notify: false })
+    const response = await apiModule.get<ApiResponse<ApiProfile>>('users/me', { notify: false })
+    await useTravelStore().loadData(response.data)
     return true
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
+      useTravelStore().clearData()
       return {
         name: 'login',
         query: { redirect: to.fullPath },
@@ -232,7 +237,7 @@ router.beforeEach(async (to) => {
     }
 
     useUtilsStore().notify(
-      error instanceof ApiError ? error.message : 'Не удалось проверить сессию.',
+      error instanceof Error ? error.message : 'Не удалось загрузить данные.',
       'error',
     )
 

@@ -16,7 +16,7 @@ describe('travel data', () => {
       store.participants,
     ])
       expect(records).toEqual([])
-    expect(store.profile).toEqual({ name: '', email: '' })
+    expect(store.profile).toEqual({ name: '', email: '', avatarColor: '#e9dfcf' })
     expect(store.checklists).toHaveLength(10)
     expect(
       store.checklists.every(
@@ -40,7 +40,7 @@ describe('travel data', () => {
       role: 'organizer' as const,
     }
     store.trips = [trip, { ...trip, id: 'earlier', start: '2027-01-01', end: '2027-01-02' }]
-    store.profile = { name: 'Пользователь', email: 'user@example.test' }
+    store.profile = { name: 'Пользователь', email: 'user@example.test', avatarColor: '#e9dfcf' }
     expect(store.sortedTrips.map((trip) => trip.id)).toEqual(['earlier', 'later'])
     expect(store.trips.map((trip) => trip.id)).toEqual(['later', 'earlier'])
     expect(store.profile.name).toBe('Пользователь')

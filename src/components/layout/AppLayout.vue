@@ -66,7 +66,7 @@
               <div :class="style.profileButton">
                 <Avatar
                   :name="store.profile.name || 'Профиль'"
-                  color="#e9dfcf" />
+                  :color="store.profile.avatarColor" />
                 <span :class="style.profileName">{{ store.profile.name || 'Профиль' }}</span>
                 <PhCaretDown
                   :size="16"
@@ -189,6 +189,7 @@ export default defineComponent({
     },
     async toLogout() {
       await apiModule.post('auth/logout')
+      this.store.clearData()
       this.$router.push('/')
     },
   },

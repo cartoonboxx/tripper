@@ -13,30 +13,50 @@
         <Avatar
           :name="form.name || 'Профиль'"
           size="lg"
-          color="#e9dfcf" />
+          :color="form.avatarColor" />
         <div>
           <strong>{{ store.profile.name || 'Профиль' }}</strong>
-          <p>Собиратель впечатлений</p>
+          <div :class="style.avatarColorField">
+            <label for="profile-avatar-color">Цвет аватара</label>
+            <div :class="style.avatarColorControl">
+              <input
+                id="profile-avatar-color"
+                v-model="form.avatarColor"
+                type="color"
+                :disabled="profileSaving" />
+              <span>{{ form.avatarColor.toUpperCase() }}</span>
+            </div>
+          </div>
         </div>
       </div>
       <form
-        @submit.prevent
+        @submit.prevent="toSaveProfile"
         :class="sharedStyle.formStack">
         <div :class="sharedStyle.formRow">
           <Input
             v-model="form.name"
             label="Ваше имя"
+            maxlength="160"
+            :disabled="profileSaving"
             required
             autocomplete="name" />
           <Input
             v-model="form.email"
             label="Электронная почта"
             type="email"
+            required
+            maxlength="254"
+            :disabled="profileSaving"
             autocomplete="email" />
         </div>
+        <p
+          v-if="profileError"
+          :class="sharedStyle.errorText">
+          {{ profileError }}
+        </p>
         <div :class="sharedStyle.formActions">
           <Button
-            disabled
+            :disabled="profileSaving || !isProfileChanged"
             type="submit">
             <PhCheck :size="16" />
             Сохранить изменения
@@ -50,13 +70,15 @@
         level="h2"
         paragraph="Пароль используется для входа на этом устройстве." />
       <form
-        @submit.prevent
+        @submit.prevent="toChangePassword"
         :class="sharedStyle.formStack">
         <Input
           v-model="passwordForm.current"
           type="password"
           label="Текущий пароль"
           autocomplete="current-password"
+          minlength="8"
+          maxlength="128"
           required
           :disabled="passwordSaving" />
         <div :class="sharedStyle.formRow">
@@ -66,6 +88,7 @@
             label="Новый пароль"
             autocomplete="new-password"
             minlength="8"
+            maxlength="128"
             placeholder="Не менее 8 символов"
             required
             :disabled="passwordSaving" />
@@ -75,6 +98,7 @@
             label="Повторите новый пароль"
             autocomplete="new-password"
             minlength="8"
+            maxlength="128"
             required
             :disabled="passwordSaving" />
         </div>
@@ -86,7 +110,7 @@
         <div :class="sharedStyle.formActions">
           <Button
             type="submit"
-            disabled>
+            :disabled="passwordSaving || !isPasswordFormFilled">
             Изменить пароль
           </Button>
         </div>
@@ -128,18 +152,22 @@
           </li>
         </ul>
         <form
-          @submit.prevent
+          @submit.prevent="addCategory(domain.value)"
           :class="style.categoryForm">
           <Input
             v-model="categoryForms[domain.value].name"
             label="Новая категория"
             placeholder="Название категории"
+            maxlength="80"
+            :disabled="categoryForms[domain.value].saving"
             required
             @update:model-value="categoryForms[domain.value].error = ''" />
           <Button
-            disabled
+            :disabled="
+              categoryForms[domain.value].saving || !categoryForms[domain.value].name.trim()
+            "
             type="submit">
-            Добавить
+            {{ categoryForms[domain.value].saving ? 'Добавляем…' : 'Добавить' }}
           </Button>
           <p
             v-if="categoryForms[domain.value].error"
@@ -220,6 +248,8 @@ export default defineComponent({
       sharedStyle,
       style,
       form: { ...useTravelStore().profile },
+      profileError: '',
+      profileSaving: false,
       logout: false,
       passwordForm: { current: '', next: '', confirmation: '' },
       passwordError: '',
@@ -227,8 +257,8 @@ export default defineComponent({
       categoryDomains,
       defaultCategories,
       categoryForms: {
-        expenses: { name: '', error: '' },
-        places: { name: '', error: '' },
+        expenses: { name: '', error: '', saving: false },
+        places: { name: '', error: '', saving: false },
       },
     }
   },
@@ -239,8 +269,75 @@ export default defineComponent({
     router() {
       return this.$router
     },
+    isPasswordFormFilled() {
+      return Boolean(
+        this.passwordForm.next && this.passwordForm.current && this.passwordForm.confirmation,
+      )
+    },
+    isProfileChanged() {
+      return (
+        this.form.name.trim() !== this.store.profile.name ||
+        this.form.email.trim().toLowerCase() !== this.store.profile.email ||
+        this.form.avatarColor !== this.store.profile.avatarColor
+      )
+    },
   },
   methods: {
+    async addCategory(domain: CategoryDomain) {
+      const form = this.categoryForms[domain]
+      if (form.saving) return
+      form.error = ''
+      const name = form.name.trim()
+      if (!name || name.length > 80) {
+        form.error = 'Укажите название категории: от 1 до 80 символов.'
+        return
+      }
+      const exists = this.store.categories[domain].some(
+        (category) => category.toLocaleLowerCase() === name.toLocaleLowerCase(),
+      )
+      if (exists) {
+        form.error = 'Категория с таким названием уже существует.'
+        return
+      }
+
+      form.saving = true
+      try {
+        await this.$travelStore.addCategory(domain, name)
+        form.name = ''
+        this.$utilsStore.notify('Категория добавлена', 'success')
+      } catch (error) {
+        form.error = error instanceof Error ? error.message : 'Не удалось добавить категорию.'
+      } finally {
+        form.saving = false
+      }
+    },
+    async toSaveProfile() {
+      if (this.profileSaving || !this.isProfileChanged) return
+      this.profileError = ''
+
+      const name = this.form.name.trim()
+      const email = this.form.email.trim().toLowerCase()
+      if (!name || !email) {
+        this.profileError = 'Укажите имя и электронную почту.'
+        return
+      }
+
+      this.profileSaving = true
+      try {
+        await this.$travelStore.saveProfile({
+          name,
+          email,
+          avatarColor: this.form.avatarColor,
+        })
+
+        this.form = { ...this.store.profile }
+        this.$utilsStore.notify('Профиль сохранён', 'success')
+      } catch (error) {
+        this.profileError = error instanceof Error ? error.message : 'Не удалось сохранить профиль.'
+      } finally {
+        this.profileSaving = false
+      }
+    },
     customCategories(domain: CategoryDomain) {
       return this.store.categories[domain].filter(
         (category) => !defaultCategories[domain].includes(category),
@@ -248,7 +345,40 @@ export default defineComponent({
     },
     async toLogout() {
       await apiModule.post('auth/logout')
+      this.store.clearData()
       this.router.push('/')
+    },
+    clearPasswordForm() {
+      this.passwordForm.next = ''
+      this.passwordForm.confirmation = ''
+      this.passwordForm.current = ''
+    },
+    async toChangePassword() {
+      if (this.passwordSaving) return
+      this.passwordError = ''
+      if (this.passwordForm.next !== this.passwordForm.confirmation) {
+        this.passwordError = 'Пароли не совпадают'
+        return
+      }
+      if (!this.isPasswordFormFilled) return
+
+      this.passwordSaving = true
+      try {
+        await apiModule.patch<void>(
+          'users/me/password',
+          {
+            currentPassword: this.passwordForm.current,
+            newPassword: this.passwordForm.next,
+          },
+          { notify: false },
+        )
+        this.clearPasswordForm()
+        this.$utilsStore.notify('Пароль успешно изменён', 'success')
+      } catch (error) {
+        this.passwordError = error instanceof Error ? error.message : 'Не удалось изменить пароль.'
+      } finally {
+        this.passwordSaving = false
+      }
     },
   },
 })
