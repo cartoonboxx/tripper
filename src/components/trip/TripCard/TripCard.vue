@@ -45,9 +45,16 @@
               Редактировать
             </button>
             <button
-              disabled
+              :disabled="saving"
+              @click="toggleArchive"
               type="button">
               {{ trip.archived ? 'Восстановить' : 'В архив' }}
+            </button>
+            <button
+              type="button"
+              :disabled="saving"
+              @click="openDelete">
+              Удалить поездку
             </button>
           </template>
         </FloatingPopup>
@@ -82,6 +89,39 @@
         </AppLink>
       </div>
     </div>
+    <p
+      v-if="error && !deleting"
+      :class="sharedStyle.errorText">
+      {{ error }}
+    </p>
+    <Modal
+      :open="deleting"
+      title="Удалить поездку?"
+      @close="closeDelete">
+      <p :class="sharedStyle.subtle">
+        «{{ trip.name }}» и связанные события, расходы и чек-листы будут удалены без возможности
+        восстановления. Сохранённые места останутся.
+      </p>
+      <p
+        v-if="error"
+        :class="sharedStyle.errorText">
+        {{ error }}
+      </p>
+      <div :class="sharedStyle.formActions">
+        <Button
+          variant="secondary"
+          :disabled="saving"
+          @click="closeDelete">
+          Отмена
+        </Button>
+        <Button
+          variant="danger"
+          :disabled="saving"
+          @click="deleteTrip">
+          {{ saving ? 'Удаляем…' : 'Удалить' }}
+        </Button>
+      </div>
+    </Modal>
     <TripForm
       :open="editing"
       :trip="trip"
@@ -100,7 +140,7 @@ import {
   PhDotsThree,
   PhUser,
 } from '@phosphor-icons/vue'
-import { Card, Badge, Avatar, Button, FloatingPopup } from '@/components/ui'
+import { Card, Badge, Avatar, Button, FloatingPopup, Modal } from '@/components/ui'
 import { useTravelStore } from '@/stores/travel.ts'
 import { dateRange } from '@/composables/format.ts'
 import { componentProps } from './TripCard.props.ts'
@@ -120,6 +160,7 @@ export default defineComponent({
     Avatar,
     Button,
     FloatingPopup,
+    Modal,
     TripForm,
   },
   props: componentProps,
@@ -129,6 +170,9 @@ export default defineComponent({
       style,
       menuOpen: false,
       editing: false,
+      deleting: false,
+      saving: false,
+      error: '',
       PhArrowRight: markRawValue(PhArrowRight),
       PhArrowUpRight: markRawValue(PhArrowUpRight),
       PhCalendarDots: markRawValue(PhCalendarDots),
@@ -146,6 +190,46 @@ export default defineComponent({
   },
   methods: {
     dateRange,
+    async toggleArchive() {
+      if (this.saving || !this.store.editable(this.trip.id)) return
+      this.menuOpen = false
+      this.error = ''
+      this.saving = true
+      const archived = !this.trip.archived
+      try {
+        await this.store.setTripArchived(this.trip.id, archived)
+        this.$utilsStore.notify(archived ? 'Поездка в архиве' : 'Поездка восстановлена', 'success')
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'Не удалось изменить архив поездки.'
+      } finally {
+        this.saving = false
+      }
+    },
+    openDelete() {
+      if (this.saving || !this.store.editable(this.trip.id)) return
+      this.menuOpen = false
+      this.error = ''
+      this.deleting = true
+    },
+    closeDelete() {
+      if (this.saving) return
+      this.deleting = false
+      this.error = ''
+    },
+    async deleteTrip() {
+      if (this.saving || !this.store.editable(this.trip.id)) return
+      this.error = ''
+      this.saving = true
+      try {
+        await this.store.deleteTrip(this.trip.id)
+        this.deleting = false
+        this.$utilsStore.notify('Поездка удалена', 'success')
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'Не удалось удалить поездку.'
+      } finally {
+        this.saving = false
+      }
+    },
     editTrip() {
       if (!this.store.editable(this.trip.id)) return
       this.menuOpen = false

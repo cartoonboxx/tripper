@@ -24,13 +24,13 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: () => import('@/pages/Auth/Login/LoginPage.vue'),
-      meta: { title: 'Вход' },
+      meta: { title: 'Вход', guestOnly: true },
     },
     {
       path: '/registration',
       name: 'registration',
       component: () => import('@/pages/Auth/Registration/RegistrationPage.vue'),
-      meta: { title: 'Регистрация' },
+      meta: { title: 'Регистрация', guestOnly: true },
     },
     {
       path: '/join/:tripId',
@@ -221,15 +221,21 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   const requiresAuth = to.matched.some((item) => item.meta.requiresAuth)
 
-  if (!requiresAuth) return true
+  const guestOnly = to.matched.some((item) => item.meta.guestOnly)
+
+  if (!requiresAuth && !guestOnly) return true
 
   try {
     const response = await apiModule.get<ApiResponse<ApiProfile>>('users/me', { notify: false })
+    if (guestOnly) return { name: 'dashboard', replace: true }
+
     await useTravelStore().loadData(response.data)
     return true
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       useTravelStore().clearData()
+      if (guestOnly) return true
+
       return {
         name: 'login',
         query: { redirect: to.fullPath },

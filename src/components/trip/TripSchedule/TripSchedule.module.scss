@@ -327,3 +327,26 @@
   padding-top: var(--space-7);
   border-top: 1px solid var(--border);
 }
+
+.isMovable {
+  cursor: grab;
+  touch-action: pan-x;
+  user-select: none;
+
+  .eventDetailsButton {
+    cursor: grab;
+  }
+}
+
+.isPlaceholder {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-4);
+}
+
+.isDragging {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  cursor: grabbing;
+  box-shadow: var(--shadow);
+}

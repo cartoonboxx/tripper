@@ -47,6 +47,9 @@ export class TripsEntity {
   })
   endDate!: string;
 
+  @Column({ type: 'boolean', default: false })
+  archived!: boolean;
+
   @Column({
     type: 'text',
     default: '',

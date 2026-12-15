@@ -29,19 +29,14 @@ describe('read-only pages', () => {
     ).toBe(true)
     expect(JSON.stringify(useTravelStore().checklists)).toBe(before)
   })
-  it('preserves place filtering without creation and deletion', async () => {
+  it('preserves place filtering with API mutations', async () => {
     const wrapper = shallowMount(Places, { global })
     const store = useTravelStore()
     await wrapper.setData({ search: 'Любое место' })
     expect(wrapper.vm.places).toEqual([])
     expect(store.places).toEqual([])
-    expect(
-      wrapper
-        .findAll('button-stub[type=submit]')
-        .every((button) => button.attributes('disabled') !== undefined),
-    ).toBe(true)
-    for (const method of ['save', 'remove', 'uploadPhoto'])
-      expect(wrapper.vm).not.toHaveProperty(method)
+    expect(wrapper.vm).toHaveProperty('save')
+    expect(wrapper.vm).toHaveProperty('remove')
   })
   it('preserves expense filtering without local mutations', () => {
     const wrapper = shallowMount(Expenses, { global })
@@ -63,7 +58,6 @@ describe('read-only pages', () => {
         .findAll('button-stub[type=submit]')
         .every((button) => button.attributes('disabled') !== undefined),
     ).toBe(true)
-    for (const method of ['save', 'changePassword', 'removeCategory'])
-      expect(wrapper.vm).not.toHaveProperty(method)
+    for (const method of ['save', 'changePassword']) expect(wrapper.vm).not.toHaveProperty(method)
   })
 })

@@ -1643,6 +1643,12 @@ export const tables: OrmTable[] = [
         description: 'Календарная дата окончания',
       },
       {
+        name: 'archived',
+        type: 'boolean',
+        constraint: 'NOT NULL DEFAULT false',
+        description: 'Архивирование и восстановление организатором, независимо от дат',
+      },
+      {
         name: 'notes',
         type: 'text',
         constraint: "NOT NULL DEFAULT ''",
@@ -1662,7 +1668,7 @@ export const tables: OrmTable[] = [
     ],
     indexes: [],
     rules: [
-      'status, archived и timeZone не хранятся и не входят в DTO. До startDate поездка предстоящая; от startDate до endDate включительно — активная; после endDate — архив.',
+      'archived хранится на сервере и изменяется организатором через PATCH /trips/:id. Даты поездки не меняют архив автоматически. status и timeZone не хранятся.',
       'У поездки одна фотография в photo.',
     ],
     source: 'api/src/trips/entities/trips.entity.ts',
@@ -2379,6 +2385,7 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
   TripPatch: {
     type: 'object',
     properties: {
+      archived: { type: 'boolean', description: 'Сохранённое состояние архива поездки.' },
       name: {
         type: 'string',
         minLength: 1,
@@ -2411,6 +2418,7 @@ export const dtoSchemas: Record<string, Record<string, unknown>> = {
   Trip: {
     type: 'object',
     properties: {
+      archived: { type: 'boolean', description: 'Сохранённое состояние архива поездки.' },
       id: {
         type: 'string',
         format: 'uuid',

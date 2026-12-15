@@ -47,7 +47,7 @@ export function mapTrip(row: ApiTrip): Trip {
     notes: row.notes ?? '',
     role: row.role,
     status: row.startDate <= today ? 'active' : 'upcoming',
-    archived: row.endDate < today,
+    archived: row.archived ?? false,
   }
 }
 

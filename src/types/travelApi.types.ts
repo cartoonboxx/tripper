@@ -5,6 +5,7 @@ export interface ApiProfile extends Profile {
   id: string
 }
 export interface ApiTrip {
+  archived?: boolean
   id: string
   name: string
   country: string
@@ -15,6 +16,7 @@ export interface ApiTrip {
   role: MemberRole
 }
 export interface ApiCategory {
+  ownerId?: string | null
   id: string
   domain: CategoryDomain
   name: string
@@ -89,4 +91,13 @@ export interface ApiDayCost {
   calculatedAt: string
   isCurrent: boolean
   costs: { eventId: string; amount: string }[]
+}
+
+export interface SavePlacePayload {
+  name: string
+  categoryId: string
+  address: string
+  latitude: string
+  longitude: string
+  description: string
 }

@@ -218,6 +218,7 @@ export function tripData(trip: TripsEntity, role: TripMemberRole) {
     endDate: trip.endDate,
     notes: trip.notes,
     photo: trip.photo,
+    archived: trip.archived,
     role,
   };
 }

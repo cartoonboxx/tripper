@@ -163,7 +163,7 @@ describe('API documentation and current Entity schema', () => {
     expect(invalidExamples).toEqual([])
   })
 
-  it('documents one photo, calendar times and frontend-derived trip state', () => {
+  it('documents one photo, calendar times and persisted archive state', () => {
     for (const name of ['trips', 'places', 'plan_events']) {
       const fields = tables.find((table) => table.name === name)!.fields
       expect(fields.find((field) => field.name === 'photo')).toMatchObject({
@@ -183,8 +183,9 @@ describe('API documentation and current Entity schema', () => {
     expect(fields).not.toContain('category_id')
     const trip = dtoSchemas.Trip!.properties as Record<string, unknown>
     expect(Object.keys(trip)).not.toEqual(expect.arrayContaining(['status']))
-    for (const key of ['status', 'archived', 'timeZone', 'createdAt', 'updatedAt'])
+    for (const key of ['status', 'timeZone', 'createdAt', 'updatedAt'])
       expect(trip).not.toHaveProperty(key)
+    expect(trip).toHaveProperty('archived')
     expect(dtoSchemas.User!.properties).toHaveProperty('avatarColor')
     expect(dtoSchemas.EventCreate!.properties).not.toHaveProperty('category')
   })

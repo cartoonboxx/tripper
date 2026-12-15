@@ -12,6 +12,7 @@ const trip = {
   startDate: '2020-01-01',
   endDate: '2020-01-03',
   photo: 'trip.jpg',
+  archived: true,
   notes: '',
   role: 'organizer',
 }

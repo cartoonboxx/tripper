@@ -6,6 +6,11 @@ import vue from '@vitejs/plugin-vue'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
+  define: {
+    'import.meta.env.MAPBOX_ACCESS_TOKEN': JSON.stringify(
+      process.env.MAPBOX_ACCESS_TOKEN ?? loadEnv(mode, process.cwd(), '').MAPBOX_ACCESS_TOKEN ?? '',
+    ),
+  },
   plugins: [
     vue(),
     dayAnalysisPlugin({ ...loadEnv(mode, process.cwd(), ''), ...process.env }),

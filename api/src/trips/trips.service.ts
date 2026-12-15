@@ -73,6 +73,7 @@ export class TripsService {
         endDate: trip.endDate,
         notes: trip.notes,
         photo: trip.photo,
+        archived: trip.archived,
         role,
       })),
       meta: {
@@ -155,6 +156,7 @@ export class TripsService {
         throw new ForbiddenException('Редактировать поездку может только организатор');
       }
 
+      if (dto.archived !== undefined) trip.archived = dto.archived;
       if (dto.name !== undefined) trip.name = dto.name;
       if (dto.country !== undefined) trip.country = dto.country;
       if (dto.notes !== undefined) trip.notes = dto.notes;
@@ -177,6 +179,7 @@ export class TripsService {
           endDate: savedTrip.endDate,
           notes: savedTrip.notes,
           photo: savedTrip.photo,
+          archived: savedTrip.archived,
           role: member.role,
         },
       };

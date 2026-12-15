@@ -145,6 +145,7 @@ export class TripInvitationsService {
           endDate: trip.endDate,
           notes: trip.notes,
           photo: trip.photo,
+          archived: trip.archived,
           role: member.role,
         },
       };

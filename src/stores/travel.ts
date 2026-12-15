@@ -8,6 +8,8 @@ import type { Trip, PlanEvent, Place, Participant, SelectOption, Profile } from 
 import type { TravelState, TravelLoadRequest } from '@/types/travel.types'
 import type { Category, CategoryDomain } from '@/types/category.types'
 import type {
+  ApiPlace,
+  SavePlacePayload,
   ApiProfile,
   ApiTrip,
   SaveTripPayload,
@@ -67,6 +69,67 @@ export const useTravelStore = defineStore('travel', {
       }
 
       return category
+    },
+    async deleteCategory(id: string): Promise<void> {
+      const category = this.categoryRecords.find((item) => item.id === id)
+      if (!category || category.ownerId !== this.userId)
+        throw new Error('Можно удалять только свои категории.')
+      const userId = this.userId
+      await apiModule.delete(`categories/${encodeURIComponent(id)}`, { notify: false })
+      if (this.userId !== userId) return
+      this.categoryRecords = this.categoryRecords.filter((item) => item.id !== id)
+      if (
+        !this.categoryRecords.some(
+          (item) => item.domain === category.domain && item.name === category.name,
+        )
+      ) {
+        this.categories[category.domain] = this.categories[category.domain].filter(
+          (name) => name !== category.name,
+        )
+      }
+    },
+    // places
+    async savePlace(payload: SavePlacePayload, id?: string): Promise<Place> {
+      const userId = this.userId
+      let response: ApiPlace
+      if (id) {
+        response = await apiModule.patch<ApiPlace>(`places/${encodeURIComponent(id)}`, payload, {
+          notify: false,
+        })
+      } else {
+        response = await apiModule.post<ApiPlace>('places', payload, { notify: false })
+      }
+      if (this.userId !== userId) throw new Error('Аккаунт изменился. Откройте места заново.')
+      const row = response
+      const place: Place = {
+        id: row.id,
+        name: row.name,
+        category:
+          this.categoryRecords.find((category) => category.id === row.categoryId)?.name ??
+          'Без категории',
+        address: row.address,
+        description: row.description,
+        image: row.photo ?? '',
+        ...(row.latitude !== null && row.longitude !== null
+          ? { coordinates: { latitude: Number(row.latitude), longitude: Number(row.longitude) } }
+          : {}),
+      }
+      const index = this.places.findIndex((item) => item.id === place.id)
+      if (index === -1) {
+        this.places.push(place)
+      } else {
+        this.places.splice(index, 1, place)
+      }
+      return place
+    },
+    async deletePlace(id: string): Promise<void> {
+      const userId = this.userId
+      await apiModule.delete(`places/${encodeURIComponent(id)}`, { notify: false })
+      if (this.userId !== userId) return
+      this.places = this.places.filter((place) => place.id !== id)
+      for (const event of this.events) {
+        if (event.placeId === id) event.placeId = undefined
+      }
     },
     // events
     async saveEvent(tripId: string, payload: SaveEventPayload, id?: string): Promise<PlanEvent> {
@@ -225,6 +288,28 @@ export const useTravelStore = defineStore('travel', {
       }
 
       return trip
+    },
+
+    async setTripArchived(id: string, archived: boolean): Promise<void> {
+      const userId = this.userId
+      const response = await apiModule.patch<ApiResponse<ApiTrip>>(
+        `trips/${encodeURIComponent(id)}`,
+        { archived },
+        { notify: false },
+      )
+      if (this.userId !== userId) throw new Error('Аккаунт изменился. Откройте поездки заново.')
+      const index = this.trips.findIndex((trip) => trip.id === id)
+      if (index !== -1) this.trips.splice(index, 1, mapTrip(response.data))
+    },
+    async deleteTrip(id: string): Promise<void> {
+      const userId = this.userId
+      await apiModule.delete(`trips/${encodeURIComponent(id)}`, { notify: false })
+      if (this.userId !== userId) throw new Error('Аккаунт изменился. Откройте поездки заново.')
+      this.trips = this.trips.filter((trip) => trip.id !== id)
+      this.events = this.events.filter((event) => event.tripId !== id)
+      this.expenses = this.expenses.filter((expense) => expense.tripId !== id)
+      this.participants = this.participants.filter((member) => member.tripId !== id)
+      this.checklists = this.checklists.filter((list) => list.tripId !== id)
     },
 
     // expenses

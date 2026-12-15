@@ -102,19 +102,24 @@
       :title="editing ? 'Редактировать место' : 'Новое место'"
       @close="closeForm">
       <form
-        @submit.prevent
+        @submit.prevent="save"
         :class="sharedStyle.formStack">
         <Input
           v-model="form.name"
+          :disabled="saving"
+          :maxlength="160"
           label="Название"
           placeholder="Например, сады Боболи"
           required />
         <Select
           v-model="form.category"
+          :disabled="saving"
           label="Категория"
           :options="placeCategories" />
         <Input
           v-model="form.address"
+          :disabled="saving"
+          :maxlength="500"
           label="Адрес"
           placeholder="Улица, дом или ориентир">
           <template #suffix>
@@ -122,6 +127,7 @@
               variant="ghost"
               size="sm"
               icon-only
+              :disabled="saving"
               @click="selectingPoint = true">
               <PhMapPin :size="20" />
             </Button>
@@ -129,9 +135,15 @@
         </Input>
         <Input
           v-model="form.description"
+          :disabled="saving"
           type="textarea"
           label="Заметки"
           placeholder="Что стоит знать об этом месте?" />
+        <p
+          v-if="saveError"
+          :class="sharedStyle.errorText">
+          {{ saveError }}
+        </p>
         <PhotoUpload
           disabled
           label="Фото"
@@ -147,7 +159,7 @@
           </Button>
           <Button
             type="submit"
-            disabled>
+            :disabled="saving">
             Сохранить
           </Button>
         </div>
@@ -157,6 +169,7 @@
       v-if="creating && selectingPoint"
       :coordinates="form.coordinates"
       :address="form.address"
+      @select="selectPoint"
       @close="selectingPoint = false" />
     <Drawer
       :open="!!detail"
@@ -203,16 +216,22 @@
     <Modal
       :open="!!deleting"
       title="Удалить место?"
-      @close="deleting = undefined">
+      @close="closeDelete">
       <p :class="sharedStyle.subtle">«{{ deleting?.name }}» будет удалено из сохранённых мест.</p>
+      <p
+        v-if="deleteError"
+        :class="sharedStyle.errorText">
+        {{ deleteError }}
+      </p>
       <div :class="sharedStyle.formActions">
         <Button
           variant="secondary"
-          @click="deleting = undefined">
+          @click="closeDelete">
           Отмена
         </Button>
         <Button
-          disabled
+          :disabled="removing"
+          @click="remove"
           variant="danger">
           Удалить
         </Button>
@@ -233,6 +252,7 @@ import {
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import { Button, Card, Badge, Modal, Input, Select, EmptyState, Drawer } from '@/components/ui'
 import PhotoUpload from '@/components/PhotoUpload/PhotoUpload.vue'
+import type { PlaceMapSelection } from './PlaceMapPicker/PlaceMapPicker.types'
 import type { Place, PlaceCoordinates } from '@/types/trip.types'
 import tripContext from '@/mixins/tripContext'
 import sharedStyle from '@/styles/shared.module.scss'
@@ -265,6 +285,10 @@ export default defineComponent({
       style,
       sharedStyle,
       PhBookmarkSimple: markRaw(PhBookmarkSimple),
+      saving: false,
+      removing: false,
+      saveError: '',
+      deleteError: '',
       search: '',
       selectedCategory: '',
       imageError: '',
@@ -325,18 +349,82 @@ export default defineComponent({
     this.photoRequest += 1
   },
   methods: {
+    selectPoint(point: PlaceMapSelection) {
+      this.form.coordinates = { latitude: point.latitude, longitude: point.longitude }
+      this.form.address = point.address ?? ''
+      this.selectingPoint = false
+    },
+    async save() {
+      if (this.saving || !this.canManagePlaces) return
+      this.saveError = ''
+      const category = this.store.categoryRecords.find(
+        (item) => item.domain === 'places' && item.name === this.form.category,
+      )
+      if (!this.form.name.trim() || !category) {
+        this.saveError = 'Укажите название и выберите доступную категорию.'
+        return
+      }
+      const coordinates = this.form.coordinates
+      if (!coordinates) {
+        this.saveError = 'Выберите место на карте.'
+        return
+      }
+      this.saving = true
+      try {
+        await this.store.savePlace(
+          {
+            name: this.form.name.trim(),
+            categoryId: category.id,
+            address: this.form.address.trim(),
+            latitude: String(coordinates.latitude),
+            longitude: String(coordinates.longitude),
+            description: this.form.description,
+          },
+          this.editing?.id,
+        )
+        this.saving = false
+        this.closeForm()
+        this.$utilsStore.notify('Место сохранено', 'success')
+      } catch (error) {
+        this.saveError = error instanceof Error ? error.message : 'Не удалось сохранить место.'
+      } finally {
+        this.saving = false
+      }
+    },
+    closeDelete() {
+      if (this.removing) return
+      this.deleting = undefined
+      this.deleteError = ''
+    },
+    async remove() {
+      if (!this.deleting || this.removing || !this.canManagePlaces) return
+      this.removing = true
+      this.deleteError = ''
+      try {
+        const id = this.deleting.id
+        await this.store.deletePlace(id)
+        if (this.detail?.id === id) this.detail = undefined
+        this.deleting = undefined
+        this.$utilsStore.notify('Место удалено', 'success')
+      } catch (error) {
+        this.deleteError = error instanceof Error ? error.message : 'Не удалось удалить место.'
+      } finally {
+        this.removing = false
+      }
+    },
     resetFilters() {
       this.search = ''
       this.selectedCategory = ''
     },
     open(place?: Place) {
-      if (!this.canManagePlaces) return
+      if (!this.canManagePlaces || this.saving) return
       this.closeForm()
+      this.saveError = ''
       this.imageError = ''
       this.editing = place
       this.form = {
         name: place?.name || '',
-        category: place?.category || 'Достопримечательность',
+        category: place?.category || this.store.categories.places[0] || '',
         address: place?.address || '',
         coordinates: place?.coordinates ? { ...place.coordinates } : undefined,
         description: place?.description || '',
@@ -347,6 +435,7 @@ export default defineComponent({
     },
 
     closeForm() {
+      if (this.saving) return
       this.photoRequest += 1
       this.imageLoading = false
       this.selectingPoint = false

@@ -140,15 +140,18 @@
           :class="style.customCategories">
           <li
             v-for="category in customCategories(domain.value)"
-            :key="category">
-            <span>{{ category }}</span>
-            <Button
-              disabled
-              variant="ghost"
-              size="sm">
-              <PhTrash :size="16" />
-              Удалить
-            </Button>
+            :key="category.id">
+            <span>{{ category.name }}</span>
+            <Tooltip text="Удалить">
+              <Button
+                :disabled="categoryForms[domain.value].saving || !!deletingCategory"
+                @click="removeCategory(category)"
+                variant="ghost"
+                iconOnly
+                size="sm">
+                <PhTrash :size="16" />
+              </Button>
+            </Tooltip>
           </li>
         </ul>
         <form
@@ -221,15 +224,17 @@ import sharedStyle from '@/styles/shared.module.scss'
 import style from './SettingsPage.module.scss'
 import { defineComponent } from 'vue'
 import { categoryDomains, defaultCategories } from '@/data/categories.data'
-import type { CategoryDomain } from '@/types/category.types'
+import type { Category, CategoryDomain } from '@/types/category.types'
 import { PhCheck, PhLockKey, PhSignOut, PhUser, PhTrash } from '@phosphor-icons/vue'
 import { useTravelStore } from '@/stores/travel'
 import { Card, Input, Button, Avatar, Modal, Badge } from '@/components/ui'
 import apiModule from '@/api/apiModule.ts'
+import Tooltip from '@/components/ui/Tooltip/TooltipStyle.vue'
 
 export default defineComponent({
   name: 'SettingsPage',
   components: {
+    Tooltip,
     SectionHeader,
     PhCheck,
     PhLockKey,
@@ -254,6 +259,7 @@ export default defineComponent({
       passwordForm: { current: '', next: '', confirmation: '' },
       passwordError: '',
       passwordSaving: false,
+      deletingCategory: '',
       categoryDomains,
       defaultCategories,
       categoryForms: {
@@ -339,9 +345,24 @@ export default defineComponent({
       }
     },
     customCategories(domain: CategoryDomain) {
-      return this.store.categories[domain].filter(
-        (category) => !defaultCategories[domain].includes(category),
+      return this.store.categoryRecords.filter(
+        (category) => category.domain === domain && category.ownerId === this.store.userId,
       )
+    },
+    async removeCategory(category: Category) {
+      if (this.deletingCategory) return
+      const form = this.categoryForms[category.domain]
+      if (form.saving) return
+      form.error = ''
+      this.deletingCategory = category.id
+      try {
+        await this.store.deleteCategory(category.id)
+        this.$utilsStore.notify('Категория удалена', 'success')
+      } catch (error) {
+        form.error = error instanceof Error ? error.message : 'Не удалось удалить категорию.'
+      } finally {
+        this.deletingCategory = ''
+      }
     },
     async toLogout() {
       await apiModule.post('auth/logout')

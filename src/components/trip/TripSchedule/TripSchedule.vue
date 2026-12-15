@@ -49,7 +49,7 @@
         <p
           v-if="canEdit && events.length > 1"
           :class="style.reorderHint">
-          Кнопки «Раньше» и «Позже» меняют события местами во временных слотах.
+          Зажмите карточку и перетащите её на нужное место.
         </p>
       </div>
       <p
@@ -62,10 +62,20 @@
         :class="style.eventList">
         <div :class="style.eventList">
           <div
-            v-for="(event, index) in events"
+            v-for="event in displayedEvents"
             :key="event.id"
-            :class="style.eventSlot">
-            <article :class="style.eventCard">
+            :class="[style.eventSlot, draggedEventId === event.id && style.isPlaceholder]"
+            :style="draggedEventId === event.id ? { height: `${dragHeight}px` } : undefined">
+            <article
+              :class="[
+                style.eventCard,
+                canEdit && events.length > 1 && style.isMovable,
+                draggedEventId === event.id && style.isDragging,
+              ]"
+              :style="draggedEventId === event.id ? draggedCardStyle : undefined"
+              @pointerdown="holdEvent($event, event.id)"
+              @dragstart.prevent
+              @click.capture="suppressDragClick">
               <div :class="style.eventTime">
                 <strong>{{ event.start }}</strong>
                 <span>{{ event.end }}</span>
@@ -97,36 +107,24 @@
               <div
                 v-if="canEdit"
                 :class="style.eventActions">
-                <Button
-                  v-if="events.length > 1"
-                  variant="ghost"
-                  size="sm"
-                  :disabled="reordering || index === 0"
-                  @click="moveEvent(index, -1)">
-                  Раньше
-                </Button>
-                <Button
-                  v-if="events.length > 1"
-                  variant="ghost"
-                  size="sm"
-                  :disabled="reordering || index === events.length - 1"
-                  @click="moveEvent(index, 1)">
-                  Позже
-                </Button>
-                <Button
-                  variant="ghost"
-                  :disabled="reordering"
-                  @click="edit(event)">
-                  <PhPencilSimple :size="16" />
-                  Изменить
-                </Button>
-                <Button
-                  variant="ghost"
-                  :disabled="reordering"
-                  @click="deleting = event">
-                  <PhTrash :size="16" />
-                  Удалить
-                </Button>
+                <Tooltip text="Изменить">
+                  <Button
+                    variant="ghost"
+                    :disabled="reordering"
+                    iconOnly
+                    @click="edit(event)">
+                    <PhPencilSimple :size="16" />
+                  </Button>
+                </Tooltip>
+                <Tooltip text="Удалить">
+                  <Button
+                    variant="ghost"
+                    :disabled="reordering"
+                    iconOnly
+                    @click="deleting = event">
+                    <PhTrash :size="16" />
+                  </Button>
+                </Tooltip>
               </div>
             </article>
           </div>
@@ -266,7 +264,7 @@
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import sharedStyle from '@/styles/shared.module.scss'
 import style from './TripSchedule.module.scss'
-import { defineComponent, markRaw } from 'vue'
+import { defineComponent, markRaw, type CSSProperties } from 'vue'
 import {
   PhCalendarDots,
   PhClock,
@@ -286,10 +284,12 @@ import ChecklistsComponent from '@/pages/Checklists/ChecklistsPage.vue'
 import type { PlanEvent } from '@/types/trip.types'
 import tripContext from '@/mixins/tripContext'
 import TripAnalysis from '@/components/trip/TripAnalysis/TripAnalysis.vue'
+import Tooltip from '@/components/ui/Tooltip/TooltipStyle.vue'
 
 export default defineComponent({
   name: 'TripSchedule',
   components: {
+    Tooltip,
     TripAnalysis,
     SectionHeader,
     TodayWeather,
@@ -321,6 +321,21 @@ export default defineComponent({
       deleteError: '',
       deletingEvent: false,
       reordering: false,
+      heldEventId: '',
+      draggedEventId: '',
+      previewIds: [] as string[],
+      heldCard: null as HTMLElement | null,
+      pointerId: null as number | null,
+      pressTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+      pressX: 0,
+      pressY: 0,
+      dragX: 0,
+      dragY: 0,
+      dragOffsetX: 0,
+      dragOffsetY: 0,
+      dragWidth: 0,
+      dragHeight: 0,
+      suppressClickUntil: 0,
       creating: false,
       editing: undefined as PlanEvent | undefined,
       detail: undefined as PlanEvent | undefined,
@@ -329,6 +344,20 @@ export default defineComponent({
     }
   },
   computed: {
+    displayedEvents(): PlanEvent[] {
+      if (!this.previewIds.length) return this.events
+      return this.previewIds
+        .map((id) => this.events.find((event) => event.id === id))
+        .filter((event): event is PlanEvent => !!event)
+    },
+    draggedCardStyle(): CSSProperties {
+      return {
+        width: `${this.dragWidth}px`,
+        height: `${this.dragHeight}px`,
+        left: `${this.dragX - this.dragOffsetX}px`,
+        top: `${this.dragY - this.dragOffsetY}px`,
+      }
+    },
     detailPlace() {
       return this.detail ? this.store.placeForEvent(this.detail) : undefined
     },
@@ -392,15 +421,94 @@ export default defineComponent({
         this.deletingEvent = false
       }
     },
-    async moveEvent(index: number, direction: number) {
-      if (this.reordering || !this.canEdit) return
-      const ids = this.events.map((event) => event.id)
-      const target = index + direction
-      if (!ids[index] || !ids[target]) return
-      const id = ids[index]!
-      ids[index] = ids[target]!
-      ids[target] = id
-
+    holdEvent(event: PointerEvent, id: string) {
+      if (
+        !this.canEdit ||
+        this.reordering ||
+        this.events.length < 2 ||
+        event.button !== 0 ||
+        !event.isPrimary
+      )
+        return
+      const target = event.target as HTMLElement
+      if (target.closest(`.${style.eventActions}`)) return
+      this.cancelDrag()
+      this.heldEventId = id
+      this.heldCard = markRaw(event.currentTarget as HTMLElement)
+      this.pointerId = event.pointerId
+      this.pressX = this.dragX = event.clientX
+      this.pressY = this.dragY = event.clientY
+      window.addEventListener('pointermove', this.moveDrag, { passive: false })
+      window.addEventListener('pointerup', this.finishDrag)
+      window.addEventListener('pointercancel', this.cancelDrag)
+      window.addEventListener('keydown', this.dragKeydown)
+      window.addEventListener('blur', this.cancelDrag)
+      this.pressTimer = setTimeout(this.startDrag, 250)
+    },
+    startDrag() {
+      if (!this.heldCard || !this.heldEventId) return
+      const rect = this.heldCard.getBoundingClientRect()
+      this.dragWidth = rect.width
+      this.dragHeight = rect.height
+      this.dragOffsetX = this.pressX - rect.left
+      this.dragOffsetY = this.pressY - rect.top
+      this.previewIds = this.events.map((event) => event.id)
+      this.draggedEventId = this.heldEventId
+      this.suppressClickUntil = Date.now() + 500
+      window.getSelection()?.removeAllRanges()
+    },
+    moveDrag(event: PointerEvent) {
+      if (event.pointerId !== this.pointerId) return
+      if (!this.draggedEventId) {
+        if (Math.hypot(event.clientX - this.pressX, event.clientY - this.pressY) > 8)
+          this.cancelDrag()
+        return
+      }
+      event.preventDefault()
+      this.dragX = event.clientX
+      this.dragY = event.clientY
+      const slots = (this.$el as HTMLElement).querySelectorAll(`.${style.eventSlot}`)
+      let target = 0
+      for (let index = 0; index < slots.length; index++) {
+        if (this.previewIds[index] === this.draggedEventId) continue
+        const rect = slots[index]!.getBoundingClientRect()
+        if (event.clientY > rect.top + rect.height / 2) target++
+      }
+      const ids = this.previewIds.filter((id) => id !== this.draggedEventId)
+      ids.splice(target, 0, this.draggedEventId)
+      this.previewIds = ids
+    },
+    suppressDragClick(event: MouseEvent) {
+      if ((event.target as HTMLElement).closest(`.${style.eventActions}`)) return
+      if (Date.now() < this.suppressClickUntil) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    },
+    dragKeydown(event: KeyboardEvent) {
+      if (event.key === 'Escape') this.cancelDrag()
+    },
+    cancelDrag() {
+      clearTimeout(this.pressTimer)
+      if (this.draggedEventId) this.suppressClickUntil = Date.now() + 500
+      this.heldEventId = ''
+      this.draggedEventId = ''
+      this.heldCard = null
+      this.pointerId = null
+      this.previewIds = []
+      window.removeEventListener('pointermove', this.moveDrag)
+      window.removeEventListener('pointerup', this.finishDrag)
+      window.removeEventListener('pointercancel', this.cancelDrag)
+      window.removeEventListener('keydown', this.dragKeydown)
+      window.removeEventListener('blur', this.cancelDrag)
+    },
+    async finishDrag(event: PointerEvent) {
+      if (event.pointerId !== this.pointerId) return
+      const ids = [...this.previewIds]
+      const changed = this.draggedEventId && ids.some((id, index) => id !== this.events[index]?.id)
+      this.cancelDrag()
+      if (!changed || !this.canEdit) return
+      this.previewIds = ids
       this.reordering = true
       this.error = ''
       try {
@@ -408,6 +516,7 @@ export default defineComponent({
       } catch (error) {
         this.error = error instanceof Error ? error.message : 'Не удалось изменить порядок событий.'
       } finally {
+        this.previewIds = []
         this.reordering = false
       }
     },
@@ -429,7 +538,13 @@ export default defineComponent({
       this.detail = undefined
     },
   },
+  beforeUnmount() {
+    this.cancelDrag()
+  },
   watch: {
+    selectedDay() {
+      this.cancelDrag()
+    },
     days: {
       handler() {
         if (!this.isToday && !this.days.includes(this.selectedDay)) {

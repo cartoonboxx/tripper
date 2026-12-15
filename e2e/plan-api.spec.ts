@@ -118,15 +118,36 @@ for (const width of [1440, 390]) {
     await dialog.getByLabel(/^Название/).fill('Прогулка')
     await dialog.getByLabel(/^Начало/).fill('12:00')
     await dialog.getByRole('button', { name: 'Добавить', exact: true }).click()
-    const cards = page
-      .locator('article')
-      .filter({ has: page.getByRole('button', { name: 'Изменить', exact: true }) })
+    const cards = page.locator('article')
     await expect(cards).toHaveCount(2)
-    await cards.first().getByRole('button', { name: 'Изменить', exact: true }).click()
+    await cards.first().locator('button').nth(1).click()
     await dialog.getByLabel(/^Название/).fill('Музей и выставка')
     await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
     await expect(cards.first()).toContainText('Музей и выставка')
-    await cards.first().getByRole('button', { name: 'Позже', exact: true }).click()
+    await cards.first().getByRole('heading').hover()
+    await expect(page.getByRole('button', { name: 'Раньше', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Позже', exact: true })).toHaveCount(0)
+    const source = (await cards.first().getByRole('heading').boundingBox())!
+    const target = (await cards.last().boundingBox())!
+    await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2)
+    await page.mouse.down()
+    await expect(cards.first()).toHaveCSS('position', 'fixed')
+    await page.mouse.move(source.x + source.width / 2, target.y + target.height * 0.9, {
+      steps: 10,
+    })
+    await expect(cards.first()).toContainText('Прогулка')
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await expect(cards.first()).toContainText('Музей и выставка')
+    expect(writes.filter((write) => write.startsWith('PUT '))).toEqual([])
+    await cards.first().getByRole('heading').hover()
+    await page.mouse.down()
+    await expect(cards.first()).toHaveCSS('position', 'fixed')
+    await page.mouse.move(source.x + source.width / 2, target.y + target.height * 0.9, {
+      steps: 10,
+    })
+    await page.mouse.up()
     await expect(cards.first()).toContainText('Прогулка')
     await page.screenshot({ path: testInfo.outputPath('plan.png'), fullPage: true })
     expect(
@@ -136,7 +157,7 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Рассчитать стоимость', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Обновить расчёт', exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
-    await cards.first().getByRole('button', { name: 'Удалить', exact: true }).click()
+    await cards.first().locator('button').nth(2).click()
     await dialog.getByRole('button', { name: 'Удалить', exact: true }).click()
     await expect(dialog.getByText('Не удалось удалить', { exact: true })).toBeVisible()
     await expect(cards).toHaveCount(2)
