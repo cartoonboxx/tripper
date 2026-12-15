@@ -7,7 +7,8 @@ import type { CostInput } from './trip-cost.provider.js';
 import { PlanEventsEntity } from './entities/plan-event.entity.js';
 import { DayCostEstimatesEntity } from './entities/day-cost-estimate.entity.js';
 import { EventCostEstimatesEntity } from './entities/event-cost-estimate.entity.js';
-import { tripAccess, validateEventDay, moneyCents, formatMoney } from './utils.js';
+import { ExpensesEntity } from './entities/expense.entity.js';
+import { expenseData, tripAccess, validateEventDay, moneyCents, formatMoney } from './utils.js';
 
 const calculationVersion = 'v9';
 @Injectable()
@@ -59,6 +60,71 @@ export class TripCostService {
         );
       }
       return this.response(manager, estimate, current.hash);
+    });
+  }
+
+  async saveExpenses(userId: string, tripId: string) {
+    return this.dataSource.transaction(async (manager) => {
+      await tripAccess(manager, userId, tripId, true);
+      const events = await manager.find(PlanEventsEntity, {
+        where: { tripId },
+        order: { startDate: 'ASC', startTime: 'ASC', id: 'ASC' },
+      });
+      const dates = [...new Set(events.map((event) => event.startDate))];
+      const costs = new Map<string, string>();
+      for (const date of dates) {
+        const snapshot = await this.snapshot(manager, userId, tripId, date, true);
+        const estimate = await manager.findOne(DayCostEstimatesEntity, {
+          where: { tripId, date },
+        });
+        if (!estimate || estimate.inputHash !== snapshot.hash) {
+          throw new ConflictException('Обновите расчёт всей поездки перед сохранением расходов');
+        }
+        const rows = await manager.find(EventCostEstimatesEntity, {
+          where: { dayCostEstimateId: estimate.id },
+        });
+        if (
+          rows.length !== snapshot.input.events.length ||
+          snapshot.input.events.some((event) => !rows.some((cost) => cost.eventId === event.id))
+        ) {
+          throw new ConflictException('Расчёт неполный. Рассчитайте стоимость поездки заново');
+        }
+        for (const row of rows) costs.set(row.eventId, row.amount);
+      }
+
+      const existing = await manager.find(ExpensesEntity, { where: { tripId } });
+      const imported = new Map(
+        existing
+          .filter((expense) => expense.sourceEventId)
+          .map((expense) => [expense.sourceEventId, expense]),
+      );
+      const data: ExpensesEntity[] = [];
+      let created = 0;
+      let skipped = 0;
+      for (const event of events) {
+        const amount = costs.get(event.id);
+        const expense = imported.get(event.id);
+        if (expense) {
+          data.push(expense);
+          skipped += 1;
+          continue;
+        }
+        if (!amount || moneyCents(amount) <= 0n) continue;
+        data.push(
+          await manager.save(
+            manager.create(ExpensesEntity, {
+              tripId,
+              sourceEventId: event.id,
+              title: event.title,
+              categoryId: null,
+              amount: formatMoney(moneyCents(amount)),
+              currency: 'RUB',
+            }),
+          ),
+        );
+        created += 1;
+      }
+      return { data: data.map(expenseData), meta: { created, skipped } };
     });
   }
 

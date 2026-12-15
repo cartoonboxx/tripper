@@ -45,7 +45,7 @@
           variant="ghost"
           icon-only
           :class="style.memberAction"
-          @click="removing = member">
+          @click="openRemove(member)">
           <PhTrash :size="16" />
         </Button>
         <span
@@ -75,18 +75,25 @@
     <Modal
       :open="!!removing"
       title="Удалить участника?"
-      @close="removing = undefined">
+      @close="closeRemove">
       <p :class="sharedStyle.subtle">
         {{ removing?.name }} будет удалён из списка участников поездки.
+      </p>
+      <p
+        v-if="deleteError"
+        :class="sharedStyle.errorText">
+        {{ deleteError }}
       </p>
       <div :class="sharedStyle.formActions">
         <Button
           variant="secondary"
-          @click="removing = undefined">
+          @click="closeRemove"
+          :disabled="deleting">
           Отмена
         </Button>
         <Button
-          disabled
+          :disabled="deleting"
+          @click="remove"
           variant="danger">
           Удалить
         </Button>
@@ -126,6 +133,8 @@ export default defineComponent({
       sharedStyle,
       style,
       inviting: false,
+      deleting: false,
+      deleteError: '',
       removing: undefined as Participant | undefined,
       PhUsers: markRaw(PhUsers),
     }
@@ -135,6 +144,31 @@ export default defineComponent({
       return this.store.members(this.tripId)
     },
   },
-  methods: {},
+  methods: {
+    openRemove(member: Participant) {
+      if (!this.canEdit || this.deleting || member.role === 'organizer') return
+      this.deleteError = ''
+      this.removing = member
+    },
+    closeRemove() {
+      if (this.deleting) return
+      this.removing = undefined
+      this.deleteError = ''
+    },
+    async remove() {
+      if (!this.removing || !this.canEdit || this.deleting) return
+      this.deleting = true
+      this.deleteError = ''
+      try {
+        await this.store.removeMember(this.tripId, this.removing.id)
+        this.removing = undefined
+        this.$utilsStore.notify('Участник удалён из поездки', 'success')
+      } catch (error) {
+        this.deleteError = error instanceof Error ? error.message : 'Не удалось удалить участника.'
+      } finally {
+        this.deleting = false
+      }
+    },
+  },
 })
 </script>

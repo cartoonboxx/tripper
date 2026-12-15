@@ -10,6 +10,8 @@ services:
       - POSTGRES_PORT=5432
       - CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}
       - CLOUDFLARE_AI_API_TOKEN=${CLOUDFLARE_AI_API_TOKEN}
+    volumes:
+      - photos_data:/usr/src/api/uploads/photos
     ports:
       - '8000:8000'
   front:
@@ -42,3 +44,4 @@ services:
 
 volumes:
   postgres_data:
+  photos_data:

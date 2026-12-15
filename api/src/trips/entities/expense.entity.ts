@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
+import { PlanEventsEntity } from './plan-event.entity.js';
 import { TripsEntity } from './trips.entity.js';
 import { CategoriesEntity } from '../../categories/entities/category.entity.js';
 
@@ -16,6 +17,7 @@ import { CategoriesEntity } from '../../categories/entities/category.entity.js';
 @Check('expenses_positive_amount', '"amount" > 0')
 @Check('expenses_rub', `"currency" = 'RUB'`)
 @Index('expenses_trip_category_idx', ['tripId', 'categoryId'])
+@Index('expenses_trip_source_event_unique', ['tripId', 'sourceEventId'], { unique: true })
 export class ExpensesEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -34,6 +36,13 @@ export class ExpensesEntity {
     name: 'trip_id',
   })
   trip!: Relation<TripsEntity>;
+
+  @Column({ name: 'source_event_id', type: 'uuid', nullable: true })
+  sourceEventId!: string | null;
+
+  @ManyToOne(() => PlanEventsEntity, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'source_event_id', foreignKeyConstraintName: 'expenses_source_event_fk' })
+  sourceEvent!: Relation<PlanEventsEntity> | null;
 
   @Column({
     name: 'category_id',

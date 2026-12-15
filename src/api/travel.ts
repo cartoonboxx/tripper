@@ -1,3 +1,4 @@
+import { photoUrl } from '@/api/media'
 import apiModule, { type ApiResponse } from './apiModule'
 import type { ApiRequestOptions } from './apiModule.types'
 import type {
@@ -43,7 +44,7 @@ export function mapTrip(row: ApiTrip): Trip {
     country: row.country,
     start: row.startDate,
     end: row.endDate,
-    image: row.photo ?? '',
+    image: photoUrl(row.photo),
     notes: row.notes ?? '',
     role: row.role,
     status: row.startDate <= today ? 'active' : 'upcoming',
@@ -63,7 +64,7 @@ export function mapEvent(event: ApiEvent): PlanEvent {
     placeId: event.placeId ?? undefined,
     place: event.placeLabelSnapshot || '',
     description: event.description,
-    image: event.photo || '',
+    image: photoUrl(event.photo),
   }
 }
 
@@ -103,7 +104,7 @@ export async function fetchTravelData(signal: AbortSignal) {
       category: categoryName(row.categoryId),
       address: row.address,
       description: row.description,
-      image: row.photo ?? '',
+      image: photoUrl(row.photo),
       ...(row.latitude !== null && row.longitude !== null
         ? {
             coordinates: { latitude: Number(row.latitude), longitude: Number(row.longitude) },

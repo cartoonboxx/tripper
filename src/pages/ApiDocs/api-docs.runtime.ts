@@ -3,6 +3,15 @@ import type { CurrentApiRoute } from './ApiDocs.types'
 // Route paths and status codes checked against the current NestJS controllers.
 export const currentRoutes: CurrentApiRoute[] = [
   {
+    method: 'POST',
+    path: '/trips/:tripId/expenses/from-analysis',
+    status: 200,
+    source: 'api/src/trips/trip-extras.controller.ts',
+    handler: 'saveAnalysisExpenses',
+    description:
+      'Организатор переносит актуальный анализ в расходы одной транзакцией. Повторы не создают дубли; требуется CSRF.',
+  },
+  {
     method: 'DELETE',
     path: '/categories/:id',
     status: 200,

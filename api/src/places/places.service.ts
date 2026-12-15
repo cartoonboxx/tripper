@@ -72,6 +72,7 @@ export class PlacesService {
         latitude: dto.latitude,
         longitude: dto.longitude,
         description: dto.description,
+        photo: dto.photo ?? '',
       });
 
       return placeRepo.save(newPlace);
@@ -109,6 +110,7 @@ export class PlacesService {
         }
       }
 
+      if (dto.photo !== undefined) place.photo = dto.photo;
       if (dto.name !== undefined) place.name = dto.name;
       if (dto.categoryId !== undefined) place.categoryId = dto.categoryId;
       if (dto.address !== undefined) place.address = dto.address;

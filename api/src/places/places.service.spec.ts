@@ -10,6 +10,7 @@ const dto = {
   latitude: '55.75',
   longitude: '37.61',
   description: '',
+  photo: '/photos/museum.png',
 };
 
 function fixture(category: { ownerId: string | null } | null) {

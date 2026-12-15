@@ -2,6 +2,30 @@ import type { ApiEndpoint, OrmTable } from './ApiDocs.types'
 
 export const endpoints: ApiEndpoint[] = [
   {
+    id: 'saveAnalysisExpenses',
+    group: '/trips',
+    method: 'POST',
+    path: '/trips/{tripId}/expenses/from-analysis',
+    summary: 'Сохранить анализ поездки в расходы',
+    description:
+      'Переносит актуальные сохранённые оценки всех дней с событиями одной транзакцией. Суммы берутся с сервера. Пропускает нулевые суммы и уже перенесённые события; ручные правки расходов сохраняются. Недостающий, неполный или устаревший расчёт возвращает 409 без частичного сохранения. Требуется CSRF-токен.',
+    access: 'Организатор',
+    status: 200,
+    response: {
+      data: [
+        {
+          id: '70000000-0000-4000-8000-000000000001',
+          tripId: '20000000-0000-4000-8000-000000000001',
+          title: 'Музей',
+          amount: '850.00',
+          categoryId: null,
+          currency: 'RUB',
+        },
+      ],
+      meta: { created: 1, skipped: 0 },
+    },
+  },
+  {
     id: 'operation1',
     group: '/auth',
     method: 'GET',
@@ -1976,7 +2000,7 @@ export const tables: OrmTable[] = [
   {
     name: 'expenses',
     model: 'ExpensesEntity',
-    description: 'Фактические расходы поездки в рублях',
+    description: 'Расходы поездки в рублях, включая оценки из анализа',
     fields: [
       {
         name: 'id',
@@ -1989,6 +2013,13 @@ export const tables: OrmTable[] = [
         type: 'uuid',
         constraint: 'NOT NULL',
         description: 'Поездка; NULL допустим только у личного чек-листа',
+      },
+      {
+        name: 'source_event_id',
+        type: 'uuid',
+        constraint: 'NULL; UNIQUE (trip_id, source_event_id)',
+        description:
+          'Событие, из анализа которого перенесён расход; удаление события сохраняет расход.',
       },
       {
         name: 'category_id',
@@ -2028,12 +2059,17 @@ export const tables: OrmTable[] = [
       'CONSTRAINT "expenses_positive_amount" CHECK ("amount" > 0)',
       'CONSTRAINT "expenses_category_domain" CHECK ("category_domain" = \'expenses\')',
       'FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE',
+      'FOREIGN KEY (source_event_id) REFERENCES plan_events(id) ON DELETE SET NULL',
       'FOREIGN KEY (category_id, category_domain) REFERENCES categories(id, domain) ON DELETE RESTRICT',
     ],
-    indexes: ['CREATE INDEX expenses_trip_category_idx ON expenses (trip_id, category_id);'],
+    indexes: [
+      'CREATE INDEX expenses_trip_category_idx ON expenses (trip_id, category_id);',
+      'CREATE UNIQUE INDEX expenses_trip_source_event_unique ON expenses (trip_id, source_event_id);',
+    ],
     rules: [
       'Категория только expenses, обеспечивается составным FK.',
-      'amount читается строкой, отдельные реальные расходы не создаются из расчётов ИИ автоматически.',
+      'amount читается строкой; перенос анализа выполняется по кнопке организатора одной транзакцией.',
+      'Повторный перенос пропускает ранее созданные расходы и сохраняет ручные изменения.',
     ],
     source: 'api/src/trips/entities/expense.entity.ts',
   },

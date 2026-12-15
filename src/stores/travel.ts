@@ -1,3 +1,4 @@
+import { photoUrl } from '@/api/media'
 import type { ExpenseForm, ExpenseSummary } from '@/types/expense.types'
 import { defineStore } from 'pinia'
 import apiModule, { type ApiResponse } from '@/api/apiModule'
@@ -109,7 +110,7 @@ export const useTravelStore = defineStore('travel', {
           'Без категории',
         address: row.address,
         description: row.description,
-        image: row.photo ?? '',
+        image: photoUrl(row.photo),
         ...(row.latitude !== null && row.longitude !== null
           ? { coordinates: { latitude: Number(row.latitude), longitude: Number(row.longitude) } }
           : {}),
@@ -130,6 +131,18 @@ export const useTravelStore = defineStore('travel', {
       for (const event of this.events) {
         if (event.placeId === id) event.placeId = undefined
       }
+    },
+    async removeMember(tripId: string, id: string): Promise<void> {
+      if (!this.editable(tripId)) throw new Error('Удалять участников может только организатор.')
+      const userId = this.userId
+      await apiModule.delete(
+        `trips/${encodeURIComponent(tripId)}/members/${encodeURIComponent(id)}`,
+        { notify: false },
+      )
+      if (this.userId !== userId) throw new Error('Аккаунт изменился. Откройте поездку заново.')
+      this.participants = this.participants.filter(
+        (member) => member.tripId !== tripId || member.id !== id,
+      )
     },
     // events
     async saveEvent(tripId: string, payload: SaveEventPayload, id?: string): Promise<PlanEvent> {
@@ -313,6 +326,32 @@ export const useTravelStore = defineStore('travel', {
     },
 
     // expenses
+    async saveAnalysisExpenses(tripId: string): Promise<{ created: number; skipped: number }> {
+      if (!this.editable(tripId)) throw new Error('Сохранять расходы может только организатор.')
+      const userId = this.userId
+      const response = await apiModule.post<{
+        data: ApiExpense[]
+        meta: { created: number; skipped: number }
+      }>(`trips/${encodeURIComponent(tripId)}/expenses/from-analysis`, undefined, { notify: false })
+      if (this.userId !== userId) throw new Error('Аккаунт изменился. Откройте расходы заново.')
+      for (const expense of response.data) {
+        const category = this.categoryRecords.find((item) => item.id === expense.categoryId)
+        const saved = {
+          id: expense.id,
+          tripId: expense.tripId,
+          title: expense.title,
+          categoryId: expense.categoryId,
+          category: category?.name || 'Без категории',
+          amount: Number(expense.amount),
+        }
+        const index = this.expenses.findIndex(
+          (item) => item.id === expense.id && item.tripId === tripId,
+        )
+        if (index === -1) this.expenses.push(saved)
+        else this.expenses.splice(index, 1, saved)
+      }
+      return response.meta
+    },
     async getExpenseSummary(tripId: string): Promise<ExpenseSummary> {
       const response = await apiModule.get<ApiResponse<ExpenseSummary>>(
         `trips/${encodeURIComponent(tripId)}/expenses/summary`,
@@ -380,7 +419,7 @@ export const useTravelStore = defineStore('travel', {
       )
     },
     imageForEvent(event: PlanEvent): string {
-      return this.placeForEvent(event)?.image || event.image
+      return event.image || this.placeForEvent(event)?.image || ''
     },
     placeForEvent(event: PlanEvent): Place | undefined {
       if (event.placeId) {

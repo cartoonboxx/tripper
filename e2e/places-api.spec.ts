@@ -1,8 +1,13 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { mockMapbox, picker, addressMapButton } from './fixtures/mapbox'
 
 test('edits saved places, preserves rejected forms and deletes through API', async ({ page }) => {
   await mockMapbox(page)
+  const photo = readFileSync('src/assets/images/gallery.jpg')
+  await page.route('**/photos/place.jpg', (route) =>
+    route.fulfill({ contentType: 'image/jpeg', body: photo }),
+  )
   let reject = true
   let received: unknown
   let place: Record<string, unknown> | undefined = {
@@ -33,6 +38,8 @@ test('edits saved places, preserves rejected forms and deletes through API', asy
         },
         headers,
       })
+    if (path === 'media')
+      return route.fulfill({ status: 201, json: { data: { photo: '/photos/place.jpg' } }, headers })
     if (request.method() === 'POST' && path === 'places') {
       received = request.postDataJSON()
       place = { ...(received as object), id: 'new-place', photo: null }
@@ -60,6 +67,13 @@ test('edits saved places, preserves rejected forms and deletes through API', asy
   await page.getByRole('button', { name: 'Редактировать', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel(/^Название/).fill('Новый музей')
+  await dialog
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'place.jpg', mimeType: 'image/jpeg', buffer: photo })
+  await expect(dialog.locator('img')).toHaveAttribute(
+    'src',
+    'http://localhost:8000/photos/place.jpg',
+  )
   await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await expect(dialog.getByText('Не удалось сохранить', { exact: true })).toBeVisible()
   await expect(dialog.getByLabel(/^Название/)).toHaveValue('Новый музей')
@@ -68,6 +82,7 @@ test('edits saved places, preserves rejected forms and deletes through API', asy
   await expect(dialog).toHaveCount(0)
   expect(received).toEqual({
     name: 'Новый музей',
+    photo: 'http://localhost:8000/photos/place.jpg',
     categoryId: 'museum',
     address: 'Улица',
     latitude: '0',
@@ -75,7 +90,11 @@ test('edits saved places, preserves rejected forms and deletes through API', asy
     description: '',
   })
   await page.reload()
-  await page.getByRole('button', { name: 'Новый музей', exact: true }).click()
+  await page.getByRole('button', { name: 'Новый музей', exact: true }).first().click()
+  await expect(page.getByRole('img', { name: 'Новый музей', exact: true }).last()).toHaveAttribute(
+    'src',
+    'http://localhost:8000/photos/place.jpg',
+  )
   await page.getByRole('button', { name: 'Удалить место', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Удалить', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Новый музей', exact: true })).toHaveCount(0)

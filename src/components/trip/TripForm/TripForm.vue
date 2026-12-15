@@ -43,7 +43,9 @@
         :disabled="saving"
         label="Заметки о поездке" />
       <PhotoUpload
-        disabled
+        :disabled="saving"
+        @upload="uploadPhoto"
+        @remove="removePhoto"
         label="Обложка"
         preview-alt="Выбранная обложка"
         :image="form.image"
@@ -62,7 +64,7 @@
           Отмена
         </Button>
         <Button
-          :disabled="saving"
+          :disabled="saving || imageLoading"
           type="submit">
           <component
             :is="trip ? PhCheck : PhPlus"
@@ -78,6 +80,7 @@ import sharedStyle from '@/styles/shared.module.scss'
 import { defineComponent } from 'vue'
 import { PhCheck, PhPlus } from '@phosphor-icons/vue'
 import { Modal, Input, Button } from '@/components/ui'
+import { uploadPhoto } from '@/api/media'
 import PhotoUpload from '@/components/PhotoUpload/PhotoUpload.vue'
 import { componentProps } from './TripForm.props.ts'
 import { markRawValue } from '@/utils/markRawValue.ts'
@@ -111,11 +114,43 @@ export default defineComponent({
     this.photoRequest += 1
   },
   methods: {
+    async uploadPhoto(event: Event) {
+      if (this.saving || this.imageLoading) return
+      const input = event.target as HTMLInputElement
+      const file = input.files?.[0]
+      input.value = ''
+      if (!file) return
+      const request = ++this.photoRequest
+      const userId = this.$travelStore.userId
+      this.imageLoading = true
+      this.imageError = ''
+      try {
+        const photo = await uploadPhoto(file)
+        if (request === this.photoRequest && userId === this.$travelStore.userId) {
+          this.form.image = photo
+        }
+      } catch (error) {
+        if (request === this.photoRequest) {
+          this.imageError = error instanceof Error ? error.message : 'Не удалось загрузить фото.'
+        }
+      } finally {
+        if (request === this.photoRequest) this.imageLoading = false
+      }
+    },
+    removePhoto() {
+      if (this.saving || this.imageLoading) return
+      this.form.image = ''
+      this.imageError = ''
+    },
+
     close() {
-      if (!this.saving) this.$emit('close')
+      if (this.saving) return
+      this.photoRequest += 1
+      this.imageLoading = false
+      this.$emit('close')
     },
     async createOrSaveTrip() {
-      if (this.saving) return
+      if (this.saving || this.imageLoading) return
       this.error = ''
       const name = this.form.name.trim()
       const country = this.form.country.trim()

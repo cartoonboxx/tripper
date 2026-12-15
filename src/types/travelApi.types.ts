@@ -94,6 +94,7 @@ export interface ApiDayCost {
 }
 
 export interface SavePlacePayload {
+  photo?: string
   name: string
   categoryId: string
   address: string

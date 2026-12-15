@@ -6,7 +6,7 @@
         :id="inputId"
         ref="photoInput"
         type="file"
-        :disabled="readonly || disabled"
+        :disabled="readonly || disabled || loading"
         accept="image/jpeg,image/png,image/webp"
         hidden
         @change="$emit('upload', $event)" />
@@ -16,7 +16,7 @@
         :alt="previewAlt"
         :class="style.photoPreview" />
       <button
-        :disabled="disabled"
+        :disabled="disabled || loading"
         v-else
         type="button"
         :class="style.uploadCard"
@@ -24,7 +24,7 @@
         <span :class="style.uploadIcon"><PhImage :size="24" /></span>
         <span :class="style.uploadContent">
           <span :class="style.uploadLabel">Загрузить фото</span>
-          <span :class="style.uploadHelp">JPG, PNG, WebP · до 1 МБ</span>
+          <span :class="style.uploadHelp">JPG, PNG, WebP · до 10 МБ</span>
         </span>
         <PhUploadSimple
           :size="20"
@@ -34,7 +34,7 @@
         v-if="image && !readonly"
         :class="style.photoActions">
         <Button
-          :disabled="disabled"
+          :disabled="disabled || loading"
           v-if="image"
           variant="secondary"
           size="sm"
@@ -43,7 +43,7 @@
           Заменить фото
         </Button>
         <Button
-          :disabled="disabled"
+          :disabled="disabled || loading"
           v-if="image"
           variant="ghost"
           size="sm"
@@ -90,7 +90,7 @@ export default defineComponent({
   },
   methods: {
     choosePhoto() {
-      if (this.disabled || this.readonly) return
+      if (this.disabled || this.readonly || this.loading) return
       ;(this.$refs.photoInput as HTMLInputElement | undefined)?.click()
     },
   },

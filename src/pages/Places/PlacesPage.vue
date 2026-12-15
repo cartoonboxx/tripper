@@ -145,7 +145,9 @@
           {{ saveError }}
         </p>
         <PhotoUpload
-          disabled
+          :disabled="saving"
+          @upload="uploadPhoto"
+          @remove="removePhoto"
           label="Фото"
           preview-alt="Выбранное фото места"
           :image="form.image"
@@ -159,7 +161,7 @@
           </Button>
           <Button
             type="submit"
-            :disabled="saving">
+            :disabled="saving || imageLoading">
             Сохранить
           </Button>
         </div>
@@ -251,6 +253,7 @@ import {
 } from '@phosphor-icons/vue'
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import { Button, Card, Badge, Modal, Input, Select, EmptyState, Drawer } from '@/components/ui'
+import { uploadPhoto } from '@/api/media'
 import PhotoUpload from '@/components/PhotoUpload/PhotoUpload.vue'
 import type { PlaceMapSelection } from './PlaceMapPicker/PlaceMapPicker.types'
 import type { Place, PlaceCoordinates } from '@/types/trip.types'
@@ -349,13 +352,42 @@ export default defineComponent({
     this.photoRequest += 1
   },
   methods: {
+    async uploadPhoto(event: Event) {
+      if (this.saving || this.imageLoading) return
+      const input = event.target as HTMLInputElement
+      const file = input.files?.[0]
+      input.value = ''
+      if (!file) return
+      const request = ++this.photoRequest
+      const userId = this.$travelStore.userId
+      this.imageLoading = true
+      this.imageError = ''
+      try {
+        const photo = await uploadPhoto(file)
+        if (request === this.photoRequest && userId === this.$travelStore.userId) {
+          this.form.image = photo
+        }
+      } catch (error) {
+        if (request === this.photoRequest) {
+          this.imageError = error instanceof Error ? error.message : 'Не удалось загрузить фото.'
+        }
+      } finally {
+        if (request === this.photoRequest) this.imageLoading = false
+      }
+    },
+    removePhoto() {
+      if (this.saving || this.imageLoading) return
+      this.form.image = ''
+      this.imageError = ''
+    },
+
     selectPoint(point: PlaceMapSelection) {
       this.form.coordinates = { latitude: point.latitude, longitude: point.longitude }
       this.form.address = point.address ?? ''
       this.selectingPoint = false
     },
     async save() {
-      if (this.saving || !this.canManagePlaces) return
+      if (this.saving || this.imageLoading || !this.canManagePlaces) return
       this.saveError = ''
       const category = this.store.categoryRecords.find(
         (item) => item.domain === 'places' && item.name === this.form.category,
@@ -379,6 +411,7 @@ export default defineComponent({
             latitude: String(coordinates.latitude),
             longitude: String(coordinates.longitude),
             description: this.form.description,
+            photo: this.form.image,
           },
           this.editing?.id,
         )

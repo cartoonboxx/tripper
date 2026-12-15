@@ -63,6 +63,15 @@ export class TripExtrasController {
   ) {
     return this.expenses.create(request.user.id, tripId, dto);
   }
+  @Post(':tripId/expenses/from-analysis')
+  @HttpCode(200)
+  @UseGuards(CsrfGuard)
+  saveAnalysisExpenses(
+    @Req() request: AuthenticatedRequest,
+    @Param('tripId', new ParseUUIDPipe()) tripId: string,
+  ) {
+    return this.costs.saveExpenses(request.user.id, tripId);
+  }
   @Patch(':tripId/expenses/:expenseId')
   @UseGuards(CsrfGuard)
   updateExpense(

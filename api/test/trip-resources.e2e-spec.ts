@@ -400,6 +400,86 @@ describe.skipIf(process.env.TRIP_DATABASE_TESTS !== 'true')(
       expect(await db.manager.count(EventCostEstimatesEntity)).toBe(1);
     });
 
+    async function costEvent(title: string, date = '2027-01-01') {
+      return db.manager.save(
+        db.manager.create(PlanEventsEntity, {
+          tripId: trip.id,
+          title,
+          startDate: date,
+          endDate: date,
+          startTime: '10:00',
+          endTime: '11:00',
+        }),
+      );
+    }
+
+    it('imports current estimates atomically, skips free events and is safe to retry concurrently', async () => {
+      const paid = await costEvent('Same title');
+      const another = await costEvent('Same title');
+      const free = await costEvent('Free');
+      provider.estimate.mockImplementationOnce(async () => [
+        { eventId: paid.id, amount: '850.50' },
+        { eventId: another.id, amount: '850.50' },
+        { eventId: free.id, amount: '0.00' },
+      ]);
+      await http().post(`/trips/${trip.id}/days/2027-01-01/cost-estimate`).set(auth()).expect(200);
+      const path = `/trips/${trip.id}/expenses/from-analysis`;
+      await http().post(path).set(auth(viewer)).expect(403);
+      await http().post(path).set(auth(outsider)).expect(404);
+      await http()
+        .post(path)
+        .set('Cookie', `tripper_session=${tokens.get(owner.id)}`)
+        .expect(403);
+      const responses = await Promise.all([
+        http().post(path).set(auth()),
+        http().post(path).set(auth()),
+      ]);
+      expect(responses.map((response) => response.status)).toEqual([200, 200]);
+      expect(
+        responses
+          .map((response) => response.body.meta.created)
+          .sort((a: number, b: number) => a - b),
+      ).toEqual([0, 2]);
+      expect(await db.manager.count(ExpensesEntity)).toBe(2);
+      const saved = await db.manager.findOneByOrFail(ExpensesEntity, { sourceEventId: paid.id });
+      expect(saved).toMatchObject({ title: 'Same title', amount: '850.50', categoryId: null });
+      await http()
+        .patch(`/trips/${trip.id}/expenses/${saved.id}`)
+        .set(auth())
+        .send({ title: 'Actual ticket', amount: '900' })
+        .expect(200);
+      await http().post(`/trips/${trip.id}/days/2027-01-01/cost-estimate`).set(auth()).expect(200);
+      const retried = await http().post(path).set(auth()).expect(200);
+      expect(retried.body.meta).toEqual({ created: 1, skipped: 2 });
+      expect(
+        retried.body.data.find((expense: { id: string }) => expense.id === saved.id),
+      ).toMatchObject({ title: 'Actual ticket', amount: '900.00' });
+      await http().delete(`/trips/${trip.id}/events/${paid.id}`).set(auth()).expect(204);
+      expect(await db.manager.findOneByOrFail(ExpensesEntity, { id: saved.id })).toMatchObject({
+        sourceEventId: null,
+        amount: '900.00',
+      });
+    });
+
+    it('rejects missing, stale and incomplete analyses without importing a partial trip', async () => {
+      await costEvent('First day');
+      const second = await costEvent('Second day', '2027-01-02');
+      const path = `/trips/${trip.id}/expenses/from-analysis`;
+      await http().post(path).set(auth()).expect(409);
+      await http().post(`/trips/${trip.id}/days/2027-01-01/cost-estimate`).set(auth()).expect(200);
+      await http().post(path).set(auth()).expect(409);
+      expect(await db.manager.count(ExpensesEntity)).toBe(0);
+      await http().post(`/trips/${trip.id}/days/2027-01-02/cost-estimate`).set(auth()).expect(200);
+      await db.manager.update(PlanEventsEntity, second.id, { description: 'Changed' });
+      await http().post(path).set(auth()).expect(409);
+      expect(await db.manager.count(ExpensesEntity)).toBe(0);
+      await http().post(`/trips/${trip.id}/days/2027-01-02/cost-estimate`).set(auth()).expect(200);
+      await db.manager.delete(EventCostEstimatesEntity, { eventId: second.id });
+      await http().post(path).set(auth()).expect(409);
+      expect(await db.manager.count(ExpensesEntity)).toBe(0);
+      expect(provider.estimate).toHaveBeenCalledTimes(3);
+    });
+
     it('rejects stale cost calculation results and does not overwrite the database', async () => {
       const event = await db.manager.save(
         db.manager.create(PlanEventsEntity, {

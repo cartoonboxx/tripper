@@ -92,10 +92,31 @@
       </span>
       <strong>≈ {{ money(total) }}</strong>
     </div>
+    <p
+      v-if="saveError"
+      :class="style.warning">
+      {{ saveError }}
+    </p>
+    <p
+      v-if="!reportDate && trip.role === 'organizer'"
+      :class="style.footnote">
+      В расходы переносятся примерные суммы на человека без категории. Бесплатные события
+      пропускаются. Повторное сохранение добавит только новые события и сохранит ручные правки
+      расходов.
+    </p>
     <template #footer>
+      <Button
+        v-if="!reportDate && trip.role === 'organizer'"
+        variant="secondary"
+        :disabled="!canSaveExpenses"
+        @click="saveExpenses">
+        <PhWallet :size="17" />
+        {{ savingExpenses ? 'Сохраняем…' : 'Сохранить расходы' }}
+      </Button>
       <Button
         :disabled="
           running ||
+          savingExpenses ||
           reportRows.some((row) => row.pending) ||
           !reportRows.length ||
           trip.role !== 'organizer'
@@ -115,7 +136,7 @@
 </template>
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
-import { PhCalculator } from '@phosphor-icons/vue'
+import { PhCalculator, PhWallet } from '@phosphor-icons/vue'
 import { Button, Drawer, Tab } from '@/components/ui'
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import { useAnalysisStore } from '@/stores/analysis'
@@ -129,7 +150,7 @@ import style from './TripAnalysis.module.scss'
 
 export default defineComponent({
   name: 'TripAnalysis',
-  components: { Button, Drawer, Tab, SectionHeader, PhCalculator },
+  components: { PhWallet, Button, Drawer, Tab, SectionHeader, PhCalculator },
   props: {
     trip: { type: Object as PropType<Trip>, required: true },
     days: { type: Array as PropType<string[]>, required: true },
@@ -137,7 +158,14 @@ export default defineComponent({
     today: { type: Boolean, default: false },
   },
   data() {
-    return { style, running: false, reportOpen: false, reportDate: '' }
+    return {
+      style,
+      running: false,
+      savingExpenses: false,
+      saveError: '',
+      reportOpen: false,
+      reportDate: '',
+    }
   },
   computed: {
     analysisStore() {
@@ -165,6 +193,17 @@ export default defineComponent({
           error: this.analysisStore.errors[key] || '',
         }
       })
+    },
+    canSaveExpenses(): boolean {
+      return (
+        !this.reportDate &&
+        this.trip.role === 'organizer' &&
+        !this.running &&
+        !this.savingExpenses &&
+        !!this.reportRows.length &&
+        this.reportRows.every((row) => row.current && !!row.saved && !row.pending) &&
+        this.total > 0
+      )
     },
     selectedRow(): AnalysisDayRow | undefined {
       return this.rows.find((row) => row.input.date === this.selectedDay)
@@ -197,7 +236,8 @@ export default defineComponent({
       await Promise.all(this.reportRows.map((row) => this.analysisStore.loadDay(row.input)))
     },
     async calculate() {
-      if (this.running || this.trip.role !== 'organizer') return
+      if (this.running || this.savingExpenses || this.trip.role !== 'organizer') return
+      this.saveError = ''
       this.running = true
       const rows = [...this.reportRows]
       try {
@@ -235,6 +275,23 @@ export default defineComponent({
         hour: '2-digit',
         minute: '2-digit',
       })
+    },
+    async saveExpenses() {
+      if (!this.canSaveExpenses) return
+      this.savingExpenses = true
+      this.saveError = ''
+      try {
+        const result = await this.travelStore.saveAnalysisExpenses(this.trip.id)
+        if (result.created) {
+          this.$utilsStore.notify(`Расходы сохранены: ${result.created}`, 'success')
+        } else {
+          this.$utilsStore.notify('Все расходы из анализа уже сохранены', 'success')
+        }
+      } catch (error) {
+        this.saveError = error instanceof Error ? error.message : 'Не удалось сохранить расходы.'
+      } finally {
+        this.savingExpenses = false
+      }
     },
   },
 })
