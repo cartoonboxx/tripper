@@ -354,10 +354,12 @@ describe.skipIf(process.env.TRIP_DATABASE_TESTS !== 'true')(
     });
 
     it('persists cost estimates and detects changed plans without calling the provider on reads', async () => {
+      await db.manager.update(TripsEntity, trip.id, { country: 'москва' });
       const event = await db.manager.save(
         db.manager.create(PlanEventsEntity, {
           tripId: trip.id,
-          title: 'Walk',
+          title: 'Прогулка',
+          description: 'Прогулка бесплатная, затем музей: билет 850 RUB на взрослого.',
           startDate: '2027-01-01',
           endDate: '2027-01-01',
           startTime: '10:00',
@@ -373,9 +375,27 @@ describe.skipIf(process.env.TRIP_DATABASE_TESTS !== 'true')(
       expect(calculated.body.data).toMatchObject({ total: '12.30', isCurrent: true });
       expect((await http().get(path).set(auth(viewer)).expect(200)).body.data.isCurrent).toBe(true);
       expect(provider.estimate).toHaveBeenCalledOnce();
+      expect(provider.estimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          events: [
+            expect.objectContaining({
+              id: event.id,
+              title: 'Прогулка',
+              description: 'Прогулка бесплатная, затем музей: билет 850 RUB на взрослого.',
+            }),
+          ],
+        }),
+      );
       await db.manager.update(PlanEventsEntity, event.id, { description: 'Changed' });
       expect((await http().get(path).set(auth()).expect(200)).body.data.isCurrent).toBe(false);
       await http().post(path).set(auth()).expect(200);
+      expect(provider.estimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          events: [
+            expect.objectContaining({ id: event.id, title: 'Прогулка', description: 'Changed' }),
+          ],
+        }),
+      );
       expect(await db.manager.count(DayCostEstimatesEntity)).toBe(1);
       expect(await db.manager.count(EventCostEstimatesEntity)).toBe(1);
     });

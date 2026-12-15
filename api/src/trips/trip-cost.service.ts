@@ -9,7 +9,7 @@ import { DayCostEstimatesEntity } from './entities/day-cost-estimate.entity.js';
 import { EventCostEstimatesEntity } from './entities/event-cost-estimate.entity.js';
 import { tripAccess, validateEventDay, moneyCents, formatMoney } from './utils.js';
 
-const calculationVersion = 'v1';
+const calculationVersion = 'v9';
 @Injectable()
 export class TripCostService {
   constructor(
@@ -99,7 +99,14 @@ export class TripCostService {
       })),
     };
     const hash = createHash('sha256')
-      .update(JSON.stringify({ calculationVersion, model: this.provider.model, input }))
+      .update(
+        JSON.stringify({
+          calculationVersion,
+          model: this.provider.model,
+          pricingDate: new Date().toISOString().slice(0, 10),
+          input,
+        }),
+      )
       .digest('hex');
     return { input, hash };
   }
