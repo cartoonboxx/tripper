@@ -13,6 +13,7 @@
           v-if="canAttach"
           variant="secondary"
           size="sm"
+          :disabled="busy"
           @click="openAttach">
           <PhLink :size="16" />
           Прикрепить чек-лист
@@ -20,6 +21,7 @@
         <Button
           v-if="!attachedOnly && canManage"
           :size="tripId ? 'sm' : 'md'"
+          :disabled="busy"
           @click="openCreate">
           <PhPlus :size="16" />
           Создать чек-лист
@@ -33,6 +35,11 @@
         </Button>
       </template>
     </SectionHeader>
+    <p
+      v-if="error"
+      :class="sharedStyle.errorText">
+      {{ error }}
+    </p>
     <div
       v-if="lists.length"
       :class="style.checklistLayout">
@@ -42,6 +49,7 @@
           :key="list.id"
           variant="vertical"
           :active="active?.id === list.id"
+          :disabled="busy"
           @click="selected = list.id">
           <span :class="style.listTitle">{{ list.title }}</span>
           <small>{{ completedCount(list.items) }} / {{ list.items.length }}</small>
@@ -51,6 +59,7 @@
           variant="ghost"
           size="sm"
           :class="style.newList"
+          :disabled="busy"
           @click="openCreate">
           <PhPlus :size="16" />
           Новый список
@@ -72,15 +81,26 @@
             #actions>
             <div :class="style.headerButtons">
               <Button
+                v-if="!tripId && availableTrips.length"
+                :disabled="busy"
+                variant="secondary"
+                size="sm"
+                @click="openAddToTrip">
+                <PhLink :size="16" />
+                В поездку
+              </Button>
+              <Button
                 variant="ghost"
                 icon-only
+                :disabled="busy"
                 @click="startEditTitleChecklist">
                 <PhPencilSimple size="16" />
               </Button>
               <Button
                 variant="ghost"
                 icon-only
-                @click="deleting = true">
+                :disabled="busy"
+                @click="openDelete">
                 <PhTrash :size="16" />
               </Button>
             </div>
@@ -106,28 +126,36 @@
                 canReorder && style.isMovable,
                 draggedItemId === item.id && style.isDragging,
               ]"
-              :style="draggedItemId === item.id ? draggedCardStyle : undefined">
+              :style="draggedItemId === item.id ? draggedCardStyle : undefined"
+              :ref="(element) => setItemCard(item.id, element)"
+              @pointerdown="holdItem($event, item.id)"
+              @dragstart.prevent
+              @click.capture="suppressDragClick">
               <button
-                disabled
+                :disabled="busy"
                 v-if="canReorder"
                 type="button"
-                :class="style.dragHandle">
+                :class="style.dragHandle"
+                @keydown="moveItemByKeyboard($event, item.id)">
                 <PhDotsSixVertical :size="18" />
                 <span :class="style.handleLabel">Переместить {{ item.title }}</span>
               </button>
               <Checkbox
                 :model-value="item.checked"
-                disabled
+                :disabled="busy || !canManage || !!draggedItemId"
+                @update:model-value="toggleItem(item, $event)"
                 :label="item.title" />
               <Button
                 v-if="!attachedOnly && canManage"
                 variant="ghost"
                 icon-only
+                :disabled="busy"
                 @click="startEdit(item)">
                 <PhPencilSimple :size="16" />
               </Button>
               <Button
-                disabled
+                :disabled="busy"
+                @click="removeItem(item)"
                 v-if="!attachedOnly && canManage"
                 variant="ghost"
                 icon-only>
@@ -147,16 +175,18 @@
         </p>
         <form
           v-if="!attachedOnly && canManage"
-          @submit.prevent
+          @submit.prevent="addItem"
           :class="style.addItemForm">
           <Input
             :class="style.input"
             v-model="newItem"
+            :disabled="busy"
+            maxlength="160"
             placeholder="Введите название пункта"
             size="sm"
             required />
           <Button
-            disabled
+            :disabled="busy || !newItem.trim()"
             type="submit"
             variant="ghost"
             icon-only>
@@ -196,13 +226,14 @@
     <Modal
       :open="attaching"
       title="Прикрепить чек-лист"
-      @close="attaching = false">
+      @close="closeForms">
       <form
         v-if="checklistOptions.length"
-        @submit.prevent
+        @submit.prevent="attachChecklist"
         :class="sharedStyle.formStack">
         <Select
           v-model="sourceChecklist"
+          :disabled="busy"
           label="Личный чек-лист"
           :options="checklistOptions"
           required />
@@ -210,15 +241,21 @@
           Пунктов: {{ checklistSource?.items.length || 0 }}. В поездке появится независимая копия с
           неотмеченными пунктами. Исходный список останется в личных чек-листах.
         </p>
+        <p
+          v-if="formError"
+          :class="sharedStyle.errorText">
+          {{ formError }}
+        </p>
         <div :class="sharedStyle.formActions">
           <Button
             variant="secondary"
-            @click="attaching = false">
+            :disabled="busy"
+            @click="closeForms">
             Отмена
           </Button>
           <Button
             type="submit"
-            disabled>
+            :disabled="busy">
             Прикрепить
           </Button>
         </div>
@@ -228,18 +265,24 @@
         :icon="PhListChecks"
         title="Нет личных чек-листов"
         description="Создайте новый список для этой поездки.">
-        <Button @click="openCreate">Создать чек-лист</Button>
+        <Button
+          :disabled="busy"
+          @click="openCreate">
+          Создать чек-лист
+        </Button>
       </EmptyState>
     </Modal>
     <Modal
       :open="creating"
       title="Новый чек-лист"
-      @close="creating = false">
+      @close="closeForms">
       <form
-        @submit.prevent
+        @submit.prevent="createChecklist"
         :class="sharedStyle.formStack">
         <Input
           v-model="title"
+          :disabled="busy"
+          maxlength="160"
           label="Название"
           placeholder="Например, вещи в дорогу"
           required />
@@ -250,15 +293,21 @@
               : 'Чек-лист сохранится в общем списке.'
           }}
         </p>
+        <p
+          v-if="formError"
+          :class="sharedStyle.errorText">
+          {{ formError }}
+        </p>
         <div :class="sharedStyle.formActions">
           <Button
             variant="secondary"
-            @click="creating = false">
+            :disabled="busy"
+            @click="closeForms">
             Отмена
           </Button>
           <Button
             type="submit"
-            disabled>
+            :disabled="busy">
             Создать
           </Button>
         </div>
@@ -267,9 +316,9 @@
     <Modal
       :open="addingToTrip"
       title="Добавить чек-лист в поездку"
-      @close="addingToTrip = false">
+      @close="closeForms">
       <form
-        @submit.prevent
+        @submit.prevent="addToTrip"
         :class="sharedStyle.formStack">
         <p :class="sharedStyle.subtle">
           «{{ active?.title }}» будет скопирован в выбранную поездку с неотмеченными пунктами.
@@ -277,18 +326,25 @@
         </p>
         <Select
           v-model="targetTrip"
+          :disabled="busy"
           label="Поездка"
           :options="availableTrips"
           required />
+        <p
+          v-if="formError"
+          :class="sharedStyle.errorText">
+          {{ formError }}
+        </p>
         <div :class="sharedStyle.formActions">
           <Button
             variant="secondary"
-            @click="addingToTrip = false">
+            :disabled="busy"
+            @click="closeForms">
             Отмена
           </Button>
           <Button
             type="submit"
-            disabled>
+            :disabled="busy">
             Добавить
           </Button>
         </div>
@@ -297,23 +353,31 @@
     <Modal
       :open="!!editingChecklistId"
       title="Изменить название чек-листа"
-      @close="editingChecklistId = ''">
+      @close="closeForms">
       <form
-        @submit.prevent
+        @submit.prevent="renameChecklist"
         :class="sharedStyle.formStack">
         <Input
           v-model="editChecklistTitle"
+          :disabled="busy"
+          maxlength="160"
           label="Название"
           required />
+        <p
+          v-if="formError"
+          :class="sharedStyle.errorText">
+          {{ formError }}
+        </p>
         <div :class="sharedStyle.formActions">
           <Button
             variant="secondary"
-            @click="editingChecklistId = ''">
+            :disabled="busy"
+            @click="closeForms">
             Отмена
           </Button>
           <Button
             type="submit"
-            disabled>
+            :disabled="busy">
             Сохранить
           </Button>
         </div>
@@ -322,23 +386,31 @@
     <Modal
       :open="!!editingItem"
       title="Изменить пункт"
-      @close="editingItem = undefined">
+      @close="closeForms">
       <form
-        @submit.prevent
+        @submit.prevent="editItem"
         :class="sharedStyle.formStack">
         <Input
           v-model="editTitle"
+          :disabled="busy"
+          maxlength="160"
           label="Название пункта"
           required />
+        <p
+          v-if="formError"
+          :class="sharedStyle.errorText">
+          {{ formError }}
+        </p>
         <div :class="sharedStyle.formActions">
           <Button
             variant="secondary"
-            @click="editingItem = undefined">
+            :disabled="busy"
+            @click="closeForms">
             Отмена
           </Button>
           <Button
             type="submit"
-            disabled>
+            :disabled="busy">
             Сохранить
           </Button>
         </div>
@@ -347,18 +419,25 @@
     <Modal
       :open="deleting"
       title="Удалить чек-лист?"
-      @close="deleting = false">
+      @close="closeForms">
       <p :class="sharedStyle.subtle">
         Список «{{ active?.title }}» будет удалён вместе со всеми пунктами.
+      </p>
+      <p
+        v-if="formError"
+        :class="sharedStyle.errorText">
+        {{ formError }}
       </p>
       <div :class="sharedStyle.formActions">
         <Button
           variant="secondary"
-          @click="deleting = false">
+          :disabled="busy"
+          @click="closeForms">
           Отмена
         </Button>
         <Button
-          disabled
+          :disabled="busy"
+          @click="removeChecklist"
           variant="danger">
           Удалить
         </Button>
@@ -413,6 +492,11 @@ export default defineComponent({
       sharedStyle,
       style,
       selected: '',
+      saving: false,
+      reordering: false,
+      error: '',
+      formError: '',
+      heldCard: null as HTMLElement | null,
       itemCards: markRaw(new Map<string, HTMLElement>()),
       heldItemId: '',
       draggedItemId: '',
@@ -445,6 +529,9 @@ export default defineComponent({
     }
   },
   computed: {
+    busy(): boolean {
+      return this.saving || this.reordering
+    },
     canReorder(): boolean {
       return this.canManage && !this.attachedOnly && (this.active?.items.length || 0) > 1
     },
@@ -453,7 +540,7 @@ export default defineComponent({
     },
     displayedItems(): ChecklistItem[] {
       const items = this.active?.items || []
-      if (!this.draggedItemId) return items
+      if (!this.previewIds.length) return items
       const byId = new Map(items.map((item) => [item.id, item]))
       return this.previewIds
         .map((id) => byId.get(id))
@@ -514,31 +601,359 @@ export default defineComponent({
     },
   },
 
-  watch: {},
+  beforeUnmount() {
+    this.cancelDrag()
+  },
+  watch: {
+    'active.id'() {
+      this.cancelDrag()
+      this.newItem = ''
+      this.error = ''
+    },
+    itemIds() {
+      if (this.heldItemId) this.cancelDrag()
+    },
+    tripId() {
+      this.cancelDrag()
+      this.creating = false
+      this.attaching = false
+      this.addingToTrip = false
+      this.editingChecklistId = ''
+      this.editingItem = undefined
+      this.deleting = false
+      this.formError = ''
+      this.error = ''
+      this.selected = ''
+    },
+  },
   methods: {
+    closeForms() {
+      if (this.busy) return
+      this.creating = false
+      this.attaching = false
+      this.addingToTrip = false
+      this.editingChecklistId = ''
+      this.editingItem = undefined
+      this.deleting = false
+      this.formError = ''
+    },
+    openDelete() {
+      if (!this.active || !this.canManage || this.busy) return
+      this.formError = ''
+      this.deleting = true
+    },
+    openAddToTrip() {
+      if (!this.active || this.tripId || !this.availableTrips.length || this.busy) return
+      this.targetTrip = this.availableTrips[0]!.value
+      this.formError = ''
+      this.addingToTrip = true
+    },
+    async createChecklist() {
+      if (!this.canManage || this.busy || !this.title.trim()) return
+      this.saving = true
+      this.formError = ''
+      try {
+        const list = await this.store.saveChecklist(this.title, this.tripId || null)
+        this.selected = list.id
+        this.creating = false
+        this.$utilsStore.notify('Чек-лист создан', 'success')
+      } catch (error) {
+        this.formError = error instanceof Error ? error.message : 'Не удалось создать чек-лист.'
+      } finally {
+        this.saving = false
+      }
+    },
+    async renameChecklist() {
+      if (
+        !this.canManage ||
+        this.busy ||
+        !this.editingChecklistId ||
+        !this.editChecklistTitle.trim()
+      )
+        return
+      this.saving = true
+      this.formError = ''
+      try {
+        await this.store.saveChecklist(this.editChecklistTitle, null, this.editingChecklistId)
+        this.editingChecklistId = ''
+      } catch (error) {
+        this.formError =
+          error instanceof Error ? error.message : 'Не удалось переименовать чек-лист.'
+      } finally {
+        this.saving = false
+      }
+    },
+    async removeChecklist() {
+      if (!this.active || !this.canManage || this.busy) return
+      this.saving = true
+      this.formError = ''
+      try {
+        await this.store.deleteChecklist(this.active.id)
+        this.deleting = false
+        this.selected = ''
+        this.$utilsStore.notify('Чек-лист удалён', 'success')
+      } catch (error) {
+        this.formError = error instanceof Error ? error.message : 'Не удалось удалить чек-лист.'
+      } finally {
+        this.saving = false
+      }
+    },
+    async attachChecklist() {
+      if (!this.canAttach || !this.checklistSource || this.busy) return
+      this.saving = true
+      this.formError = ''
+      try {
+        const list = await this.store.copyChecklist(this.checklistSource.id, this.tripId)
+        this.selected = list.id
+        this.attaching = false
+        this.$utilsStore.notify('Чек-лист добавлен в поездку', 'success')
+      } catch (error) {
+        this.formError = error instanceof Error ? error.message : 'Не удалось прикрепить чек-лист.'
+      } finally {
+        this.saving = false
+      }
+    },
+    async addToTrip() {
+      if (
+        !this.active ||
+        this.active.tripId ||
+        this.busy ||
+        !this.availableTrips.some((trip) => trip.value === this.targetTrip)
+      )
+        return
+      this.saving = true
+      this.formError = ''
+      try {
+        await this.store.copyChecklist(this.active.id, this.targetTrip)
+        this.addingToTrip = false
+        this.$utilsStore.notify('Копия чек-листа добавлена в поездку', 'success')
+      } catch (error) {
+        this.formError = error instanceof Error ? error.message : 'Не удалось скопировать чек-лист.'
+      } finally {
+        this.saving = false
+      }
+    },
+    async addItem() {
+      if (!this.active || !this.canManage || this.attachedOnly || this.busy || !this.newItem.trim())
+        return
+      this.saving = true
+      this.error = ''
+      try {
+        await this.store.addChecklistItem(this.active.id, this.newItem)
+        this.newItem = ''
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'Не удалось добавить пункт.'
+      } finally {
+        this.saving = false
+      }
+    },
+    async editItem() {
+      if (
+        !this.active ||
+        !this.editingItem ||
+        !this.canManage ||
+        this.busy ||
+        !this.editTitle.trim()
+      )
+        return
+      this.saving = true
+      this.formError = ''
+      try {
+        await this.store.updateChecklistItem(this.active.id, this.editingItem.id, {
+          title: this.editTitle.trim(),
+        })
+        this.editingItem = undefined
+      } catch (error) {
+        this.formError = error instanceof Error ? error.message : 'Не удалось изменить пункт.'
+      } finally {
+        this.saving = false
+      }
+    },
+    async toggleItem(item: ChecklistItem, checked: boolean) {
+      if (!this.active || !this.canManage || this.busy || this.draggedItemId) return
+      this.saving = true
+      this.error = ''
+      const previous = item.checked
+      item.checked = checked
+      try {
+        await this.store.updateChecklistItem(this.active.id, item.id, { checked })
+      } catch (error) {
+        item.checked = previous
+        this.error = error instanceof Error ? error.message : 'Не удалось сохранить отметку.'
+      } finally {
+        this.saving = false
+      }
+    },
+    async removeItem(item: ChecklistItem) {
+      if (!this.active || !this.canManage || this.attachedOnly || this.busy) return
+      this.saving = true
+      this.error = ''
+      try {
+        await this.store.deleteChecklistItem(this.active.id, item.id)
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'Не удалось удалить пункт.'
+      } finally {
+        this.saving = false
+      }
+    },
+    setItemCard(id: string, element: unknown) {
+      if (element instanceof HTMLElement) this.itemCards.set(id, element)
+      else this.itemCards.delete(id)
+    },
+    holdItem(event: PointerEvent, id: string) {
+      if (!this.canReorder || this.busy || event.button !== 0 || !event.isPrimary) return
+      const target = event.target as HTMLElement
+      const handle = target.closest(`.${style.dragHandle}`)
+      if (event.pointerType !== 'mouse' && !handle) return
+      if (!handle && target.closest('button, input')) return
+      this.cancelDrag()
+      this.heldItemId = id
+      this.heldCard = markRaw(event.currentTarget as HTMLElement)
+      this.pointerId = event.pointerId
+      this.pressX = this.dragX = event.clientX
+      this.pressY = this.dragY = event.clientY
+      window.addEventListener('pointermove', this.moveDrag, { passive: false })
+      window.addEventListener('pointerup', this.finishDrag)
+      window.addEventListener('pointercancel', this.cancelDrag)
+      window.addEventListener('keydown', this.dragKeydown)
+      window.addEventListener('blur', this.cancelDrag)
+      if (handle && event.pointerType === 'mouse') this.startDrag()
+      else this.pressTimer = setTimeout(this.startDrag, 250)
+    },
+    startDrag() {
+      if (!this.heldCard || !this.heldItemId || this.busy) return
+      const rect = this.heldCard.getBoundingClientRect()
+      this.dragWidth = rect.width
+      this.dragHeight = rect.height
+      this.dragOffsetX = this.pressX - rect.left
+      this.dragOffsetY = this.pressY - rect.top
+      this.previewIds = [...this.itemIds]
+      this.draggedItemId = this.heldItemId
+      this.suppressClickUntil = Date.now() + 500
+      window.getSelection()?.removeAllRanges()
+      this.scrollFrame = requestAnimationFrame(this.scrollDrag)
+    },
+    moveDrag(event: PointerEvent) {
+      if (event.pointerId !== this.pointerId) return
+      if (!this.draggedItemId) {
+        if (Math.hypot(event.clientX - this.pressX, event.clientY - this.pressY) > 8)
+          this.cancelDrag()
+        return
+      }
+      event.preventDefault()
+      this.dragX = event.clientX
+      this.dragY = event.clientY
+      this.updateDragOrder()
+    },
+    updateDragOrder() {
+      const slots = (this.$el as HTMLElement).querySelectorAll(`.${style.itemSlot}`)
+      let target = 0
+      for (let index = 0; index < slots.length; index++) {
+        if (this.previewIds[index] === this.draggedItemId) continue
+        const rect = slots[index]!.getBoundingClientRect()
+        if (this.dragY > rect.top + rect.height / 2) target++
+      }
+      const ids = this.previewIds.filter((id) => id !== this.draggedItemId)
+      ids.splice(target, 0, this.draggedItemId)
+      this.previewIds = ids
+    },
+    scrollDrag() {
+      if (!this.draggedItemId) return
+      if (this.dragY < 90) window.scrollBy(0, -12)
+      else if (this.dragY > window.innerHeight - 90) window.scrollBy(0, 12)
+      this.updateDragOrder()
+      this.scrollFrame = requestAnimationFrame(this.scrollDrag)
+    },
+    suppressDragClick(event: MouseEvent) {
+      if (Date.now() < this.suppressClickUntil) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    },
+    dragKeydown(event: KeyboardEvent) {
+      if (event.key === 'Escape') this.cancelDrag()
+    },
+    cancelDrag() {
+      if (this.pressTimer) clearTimeout(this.pressTimer)
+      if (this.scrollFrame !== null) cancelAnimationFrame(this.scrollFrame)
+      if (this.draggedItemId) this.suppressClickUntil = Date.now() + 500
+      this.pressTimer = null
+      this.scrollFrame = null
+      this.heldItemId = ''
+      this.draggedItemId = ''
+      this.heldCard = null
+      this.pointerId = null
+      this.previewIds = []
+      window.removeEventListener('pointermove', this.moveDrag)
+      window.removeEventListener('pointerup', this.finishDrag)
+      window.removeEventListener('pointercancel', this.cancelDrag)
+      window.removeEventListener('keydown', this.dragKeydown)
+      window.removeEventListener('blur', this.cancelDrag)
+    },
+    async finishDrag(event: PointerEvent) {
+      if (event.pointerId !== this.pointerId) return
+      const ids = [...this.previewIds]
+      const changed = this.draggedItemId && ids.some((id, index) => id !== this.itemIds[index])
+      this.cancelDrag()
+      if (changed) await this.saveOrder(ids)
+    },
+    async moveItemByKeyboard(event: KeyboardEvent, id: string) {
+      if (!this.canReorder || this.busy || !['ArrowUp', 'ArrowDown'].includes(event.key)) return
+      event.preventDefault()
+      this.cancelDrag()
+      const ids = [...this.itemIds]
+      const index = ids.indexOf(id)
+      const target = index + (event.key === 'ArrowUp' ? -1 : 1)
+      if (index < 0 || target < 0 || target >= ids.length) return
+      ids.splice(index, 1)
+      ids.splice(target, 0, id)
+      await this.saveOrder(ids)
+      await this.$nextTick()
+      this.itemCards.get(id)?.querySelector<HTMLButtonElement>(`.${style.dragHandle}`)?.focus()
+    },
+    async saveOrder(ids: string[]) {
+      if (!this.active || !this.canReorder || this.busy) return
+      this.reordering = true
+      this.previewIds = ids
+      this.error = ''
+      try {
+        await this.store.reorderChecklistItems(this.active.id, ids)
+      } catch (error) {
+        this.error =
+          error instanceof Error ? error.message : 'Не удалось сохранить порядок пунктов.'
+      } finally {
+        this.previewIds = []
+        this.reordering = false
+      }
+    },
+
     completedCount(items: ChecklistItem[]) {
       return items.filter((item) => item.checked).length
     },
     openCreate() {
-      if (!this.canManage) return
+      if (!this.canManage || this.busy) return
+      this.formError = ''
       this.attaching = false
       this.title = ''
       this.creating = true
     },
     openAttach() {
-      if (!this.canAttach) return
+      if (!this.canAttach || this.busy) return
+      this.formError = ''
       this.sourceChecklist = this.checklistOptions[0]?.value || ''
       this.attaching = true
     },
 
     startEditTitleChecklist() {
-      if (!this.canManage || this.attachedOnly || !this.active) return
+      if (!this.canManage || this.attachedOnly || !this.active || this.busy) return
+      this.formError = ''
       this.editingChecklistId = this.active.id
       this.editChecklistTitle = this.active.title
     },
 
     startEdit(item: ChecklistItem) {
-      if (!this.canManage) return
+      if (!this.canManage || this.busy) return
+      this.formError = ''
       this.editingItem = item
       this.editTitle = item.title
     },

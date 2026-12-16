@@ -39,7 +39,7 @@ describe('SessionGuard HTTP integration', () => {
     deleteTripEvent: vi.fn(),
     reorderTripEvents: vi.fn(),
   };
-  const users = { getMe: vi.fn(), updateMe: vi.fn(), updatePassword: vi.fn() };
+  const users = { getMe: vi.fn(), updateMe: vi.fn(), updatePassword: vi.fn(), removeMe: vi.fn() };
   const sessions = { login: vi.fn(), register: vi.fn(), logout: vi.fn() };
 
   beforeAll(async () => {
@@ -76,6 +76,43 @@ describe('SessionGuard HTTP integration', () => {
     getRepository.mockReturnValue({ findOne });
     findOne.mockResolvedValue({ id: 'session-id', userId: 'user-id', tokenHash });
     trips.getTrips.mockResolvedValue({ data: [], meta: { nextCursor: null } });
+  });
+
+  it('protects account deletion with session, CSRF and password validation, then clears cookies', async () => {
+    await request(app.getHttpServer())
+      .delete('/users/me')
+      .send({ currentPassword: 'password123' })
+      .expect(401);
+    await request(app.getHttpServer())
+      .delete('/users/me')
+      .set('Cookie', `tripper_session=${token}`)
+      .send({ currentPassword: 'password123' })
+      .expect(403);
+    const auth = cookies();
+    await request(app.getHttpServer())
+      .delete('/users/me')
+      .set('Cookie', auth.cookie)
+      .set('X-CSRF-Token', auth.csrfToken)
+      .send({})
+      .expect(422);
+    expect(users.removeMe).not.toHaveBeenCalled();
+    const response = await request(app.getHttpServer())
+      .delete('/users/me')
+      .set('Cookie', auth.cookie)
+      .set('X-CSRF-Token', auth.csrfToken)
+      .send({ currentPassword: 'password123' })
+      .expect(204);
+    expect(users.removeMe).toHaveBeenCalledExactlyOnceWith(
+      'user-id',
+      expect.objectContaining({ id: 'session-id', tokenHash }),
+      { currentPassword: 'password123' },
+    );
+    expect(response.headers['set-cookie']).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^tripper_session=;.*Expires=Thu, 01 Jan 1970/),
+        expect.stringMatching(/^tripper_csrf=;.*Expires=Thu, 01 Jan 1970/),
+      ]),
+    );
   });
 
   function cookies() {

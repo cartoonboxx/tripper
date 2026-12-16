@@ -11,7 +11,7 @@ import type {
   ApiTrip,
 } from '@/types/travelApi.types'
 import type { Categories } from '@/types/category.types'
-import type { Trip, PlanEvent } from '@/types/trip.types'
+import type { Checklist, Trip, PlanEvent } from '@/types/trip.types'
 
 async function allPages<T>(
   path: string,
@@ -34,6 +34,17 @@ async function allPages<T>(
     if (cursor) cursors.add(cursor)
   } while (cursor)
   return items
+}
+
+export function mapChecklist(row: ApiChecklist): Checklist {
+  return {
+    id: row.id,
+    tripId: row.tripId ?? '',
+    title: row.title,
+    items: [...row.items]
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      .map((item) => ({ id: item.id, title: item.title, checked: item.checked })),
+  }
 }
 
 export function mapTrip(row: ApiTrip): Trip {
@@ -133,7 +144,7 @@ export async function fetchTravelData(signal: AbortSignal) {
       })),
     ),
     checklists: [...personalChecklists, ...details.flatMap((detail) => detail.checklists)].map(
-      (row) => ({ ...row, tripId: row.tripId ?? '' }),
+      mapChecklist,
     ),
   }
 }

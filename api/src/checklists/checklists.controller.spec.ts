@@ -1,3 +1,4 @@
+import { CsrfGuard } from '../sessions/scrf.guard.js';
 import { SessionGuard } from '../sessions/session.guard.js';
 import { ValidationPipe } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
@@ -22,6 +23,8 @@ beforeAll(async () => {
     controllers: [ChecklistsController],
     providers: [{ provide: ChecklistsService, useValue: service }],
   })
+    .overrideGuard(CsrfGuard)
+    .useValue({ canActivate: () => true })
     .overrideGuard(SessionGuard)
     .useValue({ canActivate: () => true })
     .compile();

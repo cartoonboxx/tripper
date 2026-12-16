@@ -6,10 +6,14 @@ import { LoginDto } from './dto/login.dto.js';
 import { UsersEntity } from '../users/entities/users.entity.js';
 import { RegistrationDto } from './dto/create-session.dto.js';
 import { SessionsEntity } from './entities/session.entity.js';
+import { ChecklistsService } from '../checklists/checklists.service.js';
 
 @Injectable()
 export class SessionsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly checklistsService: ChecklistsService,
+  ) {}
 
   async logout(sessionId: string): Promise<void> {
     const now = new Date();
@@ -96,6 +100,8 @@ export class SessionsService {
           avatarColor: '#376B59',
         });
         const savedUser = await manager.save(entity);
+
+        await this.checklistsService.createDefaults(manager, savedUser.id);
 
         await manager.save(
           manager.create(SessionsEntity, {

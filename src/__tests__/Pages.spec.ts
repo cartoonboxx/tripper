@@ -11,22 +11,27 @@ beforeEach(() => setActivePinia(createPinia()))
 const global = { mocks: { $route: { params: {} } }, stubs: { AppLink: true } }
 
 describe('read-only pages', () => {
-  it('keeps checklist controls while disabling writes', async () => {
+  it('connects checklist controls without changing data when switching lists', async () => {
     const wrapper = shallowMount(Checklists, { global })
     const before = JSON.stringify(useTravelStore().checklists)
     const lists = wrapper.vm.lists
     await wrapper.setData({ selected: lists[1]!.id })
     expect(wrapper.vm.active?.id).toBe(lists[1]!.id)
-    expect(
-      wrapper
-        .findAll('checkbox-stub')
-        .every((checkbox) => checkbox.attributes('disabled') !== undefined),
-    ).toBe(true)
-    expect(
-      wrapper
-        .findAll('button-stub[type=submit]')
-        .every((button) => button.attributes('disabled') !== undefined),
-    ).toBe(true)
+    expect(wrapper.vm.busy).toBe(false)
+    for (const method of [
+      'createChecklist',
+      'renameChecklist',
+      'removeChecklist',
+      'attachChecklist',
+      'addToTrip',
+      'addItem',
+      'editItem',
+      'toggleItem',
+      'removeItem',
+      'saveOrder',
+    ]) {
+      expect(wrapper.vm).toHaveProperty(method)
+    }
     expect(JSON.stringify(useTravelStore().checklists)).toBe(before)
   })
   it('preserves place filtering with API mutations', async () => {

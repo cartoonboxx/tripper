@@ -1,3 +1,4 @@
+import { CsrfGuard } from '../sessions/scrf.guard.js';
 import { SessionGuard } from '../sessions/session.guard.js';
 import {
   Controller,
@@ -32,6 +33,7 @@ export class ChecklistsController {
   constructor(private readonly checklistsService: ChecklistsService) {}
 
   @Post()
+  @UseGuards(CsrfGuard)
   create(@Req() req: AuthenticatedRequest, @Body() dto: CreateChecklistDto) {
     return this.checklistsService.create(req.user.id, dto);
   }
@@ -47,6 +49,7 @@ export class ChecklistsController {
   }
 
   @Patch(':checklistId')
+  @UseGuards(CsrfGuard)
   update(
     @Req() req: AuthenticatedRequest,
     @Param('checklistId', ParseUUIDPipe) id: string,
@@ -56,12 +59,14 @@ export class ChecklistsController {
   }
 
   @Delete(':checklistId')
+  @UseGuards(CsrfGuard)
   @HttpCode(204)
   async remove(@Req() req: AuthenticatedRequest, @Param('checklistId', ParseUUIDPipe) id: string) {
     await this.checklistsService.remove(req.user.id, id);
   }
 
   @Post(':checklistId/copy')
+  @UseGuards(CsrfGuard)
   copy(
     @Req() req: AuthenticatedRequest,
     @Param('checklistId', ParseUUIDPipe) id: string,
@@ -71,6 +76,7 @@ export class ChecklistsController {
   }
 
   @Post(':checklistId/items')
+  @UseGuards(CsrfGuard)
   createItem(
     @Req() req: AuthenticatedRequest,
     @Param('checklistId', ParseUUIDPipe) id: string,
@@ -80,6 +86,7 @@ export class ChecklistsController {
   }
 
   @Patch(':checklistId/items/:itemId')
+  @UseGuards(CsrfGuard)
   updateItem(
     @Req() req: AuthenticatedRequest,
     @Param('checklistId', ParseUUIDPipe) id: string,
@@ -90,6 +97,7 @@ export class ChecklistsController {
   }
 
   @Delete(':checklistId/items/:itemId')
+  @UseGuards(CsrfGuard)
   @HttpCode(204)
   async removeItem(
     @Req() req: AuthenticatedRequest,
@@ -100,6 +108,7 @@ export class ChecklistsController {
   }
 
   @Put(':checklistId/item-order')
+  @UseGuards(CsrfGuard)
   reorderItems(
     @Req() req: AuthenticatedRequest,
     @Param('checklistId', ParseUUIDPipe) id: string,

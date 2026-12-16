@@ -1,3 +1,6 @@
+import { ChecklistsModule } from '../src/checklists/checklists.module.js';
+import { ChecklistEntity } from '../src/checklists/entities/checklist.entity.js';
+import { ChecklistItemsEntity } from '../src/checklists/entities/checklist-item.entity.js';
 import { Global, Module, ValidationPipe } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
@@ -52,6 +55,8 @@ describe.skipIf(process.env.TRIP_DATABASE_TESTS !== 'true')(
         database: process.env.POSTGRES_DATABASE,
         schema,
         entities: [
+          ChecklistEntity,
+          ChecklistItemsEntity,
           UsersEntity,
           InvitationsEntity,
           SessionsEntity,
@@ -69,7 +74,12 @@ describe.skipIf(process.env.TRIP_DATABASE_TESTS !== 'true')(
       await db.query(`CREATE SCHEMA "${schema}"`);
       await db.synchronize();
       const module = await Test.createTestingModule({
-        imports: [ConfigModule.forRoot({ isGlobal: true }), TestDatabaseModule, TripsModule],
+        imports: [
+          ConfigModule.forRoot({ isGlobal: true }),
+          TestDatabaseModule,
+          TripsModule,
+          ChecklistsModule,
+        ],
       })
         .overrideProvider(TripCostProvider)
         .useValue(provider)
@@ -157,6 +167,134 @@ describe.skipIf(process.env.TRIP_DATABASE_TESTS !== 'true')(
       };
     }
     const http = () => request(app.getHttpServer());
+
+    it('persists checklist CRUD, item edits, checks and reordering with owner isolation', async () => {
+      await http()
+        .post('/checklists')
+        .set('Cookie', `tripper_session=${tokens.get(owner.id)}`)
+        .send({ title: 'Packing' })
+        .expect(403);
+      const created = await http()
+        .post('/checklists')
+        .set(auth())
+        .send({ title: ' Packing ' })
+        .expect(201);
+      const path = `/checklists/${created.body.data.id}`;
+      expect(created.body.data).toMatchObject({ title: 'Packing', tripId: null, items: [] });
+      await http().get(path).set(auth(outsider)).expect(404);
+      await http().patch(path).set(auth(outsider)).send({ title: 'No' }).expect(404);
+      await http().delete(path).set(auth(outsider)).expect(404);
+      const added = await Promise.all(
+        ['Passport', 'Tickets', 'Charger'].map((title) =>
+          http().post(`${path}/items`).set(auth()).send({ title }).expect(201),
+        ),
+      );
+      const ids = added.map((response) => response.body.data.id);
+      const positions = added
+        .map((response) => response.body.data.position)
+        .sort((a: number, b: number) => a - b);
+      expect(positions).toEqual([0, 1, 2]);
+      await http()
+        .patch(`${path}/items/${ids[0]}`)
+        .set(auth())
+        .send({ title: 'ID card', checked: true })
+        .expect(200);
+      await http().patch(path).set(auth()).send({ title: 'Documents' }).expect(200);
+      await http()
+        .put(`${path}/item-order`)
+        .set(auth())
+        .send({ itemIds: [ids[2], ids[0]] })
+        .expect(422);
+      await http()
+        .put(`${path}/item-order`)
+        .set(auth())
+        .send({ itemIds: [ids[2], ids[0], ids[1]] })
+        .expect(200);
+      const ordered = (await http().get(path).set(auth()).expect(200)).body.data;
+      expect(ordered.title).toBe('Documents');
+      expect(ordered.items.map((item: { id: string }) => item.id)).toEqual([
+        ids[2],
+        ids[0],
+        ids[1],
+      ]);
+      expect(ordered.items[1]).toMatchObject({ title: 'ID card', checked: true, position: 1 });
+      await http()
+        .patch(`${path}/items/${ids[0]}`)
+        .set(auth(outsider))
+        .send({ checked: false })
+        .expect(404);
+      await http().delete(`${path}/items/${ids[2]}`).set(auth()).expect(204);
+      const items = (await http().get(path).set(auth()).expect(200)).body.data.items;
+      expect(items.map((item: { position: number }) => item.position)).toEqual([0, 1]);
+      expect(items[0]).toMatchObject({ id: ids[0], checked: true });
+      await http().delete(path).set(auth()).expect(204);
+      await http().get(path).set(auth()).expect(404);
+      expect(await db.manager.count(ChecklistItemsEntity)).toBe(0);
+    });
+
+    it('copies personal checklists into a trip with new IDs and reset checks', async () => {
+      const created = await http()
+        .post('/checklists')
+        .set(auth())
+        .send({ title: 'Packing' })
+        .expect(201);
+      const id = created.body.data.id;
+      const item = await http()
+        .post(`/checklists/${id}/items`)
+        .set(auth())
+        .send({ title: 'Passport' })
+        .expect(201);
+      await http()
+        .patch(`/checklists/${id}/items/${item.body.data.id}`)
+        .set(auth())
+        .send({ checked: true })
+        .expect(200);
+      await http()
+        .post(`/checklists/${id}/copy`)
+        .set(auth(outsider))
+        .send({ tripId: trip.id })
+        .expect(404);
+      const copy = await http()
+        .post(`/checklists/${id}/copy`)
+        .set(auth())
+        .send({ tripId: trip.id })
+        .expect(201);
+      expect(copy.body.data).toMatchObject({ tripId: trip.id, title: 'Packing' });
+      expect(copy.body.data.id).not.toBe(id);
+      expect(copy.body.data.items[0].id).not.toBe(item.body.data.id);
+      expect(copy.body.data.items[0]).toMatchObject({
+        title: 'Passport',
+        checked: false,
+        position: 0,
+      });
+      expect(
+        (await http().get(`/checklists/${id}`).set(auth()).expect(200)).body.data.items[0].checked,
+      ).toBe(true);
+      expect(
+        (await http().get('/checklists').set(auth()).expect(200)).body.data.map(
+          (list: { id: string }) => list.id,
+        ),
+      ).toEqual([id]);
+      expect(
+        (
+          await http().get('/checklists').query({ tripId: trip.id }).set(auth()).expect(200)
+        ).body.data.map((list: { id: string }) => list.id),
+      ).toEqual([copy.body.data.id]);
+      expect(
+        (await http().get('/checklists').query({ tripId: trip.id }).set(auth(viewer)).expect(200))
+          .body.data,
+      ).toEqual([]);
+      await http()
+        .post(`/checklists/${copy.body.data.id}/copy`)
+        .set(auth())
+        .send({ tripId: trip.id })
+        .expect(422);
+      await http()
+        .post('/checklists')
+        .set(auth())
+        .send({ title: 'Trip list', tripId: trip.id })
+        .expect(201);
+    });
 
     it('creates and patches all trip fields declared in the contract', async () => {
       const response = await http()

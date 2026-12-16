@@ -59,11 +59,15 @@ export interface ApiExpense {
   categoryId: string | null
   amount: string
 }
+export interface ApiChecklistItem extends ChecklistItem {
+  position?: number
+}
+
 export interface ApiChecklist {
   id: string
   tripId: string | null
   title: string
-  items: ChecklistItem[]
+  items: ApiChecklistItem[]
 }
 
 export interface SaveTripPayload {
@@ -101,4 +105,17 @@ export interface SavePlacePayload {
   latitude: string
   longitude: string
   description: string
+}
+
+export interface ApiInvitation {
+  id: string
+  tripId: string
+  url: string
+  expiresAt: string
+  maxUses: number
+}
+
+export interface ApiInvitationPreview {
+  trip: Pick<ApiTrip, 'name' | 'country' | 'startDate' | 'endDate'>
+  expiresAt: string
 }

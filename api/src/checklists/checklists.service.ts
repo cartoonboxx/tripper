@@ -19,6 +19,7 @@ import {
   UpdateChecklistItemDto,
 } from './dto/create-checklist.dto.js';
 import { UpdateChecklistDto } from './dto/update-checklist.dto.js';
+import { DEFAULT_CHECKLISTS } from './data/default-checklists.js';
 
 @Injectable()
 export class ChecklistsService {
@@ -254,5 +255,31 @@ export class ChecklistsService {
       }
       return { data: this.checklistData(checklist, ordered) };
     });
+  }
+
+  async createDefaults(manager: EntityManager, userId: string) {
+    const repoChecklist = manager.getRepository(ChecklistEntity);
+    const repoItemsChecklist = manager.getRepository(ChecklistItemsEntity);
+
+    for (const item of DEFAULT_CHECKLISTS) {
+      const checklist = repoChecklist.create({
+        title: item.title,
+        ownerId: userId,
+        tripId: null,
+      });
+
+      await repoChecklist.save(checklist);
+
+      const items = item.items.map((title, position) => {
+        return repoItemsChecklist.create({
+          checklistId: checklist.id,
+          title,
+          checked: false,
+          position,
+        });
+      });
+
+      await repoItemsChecklist.save(items);
+    }
   }
 }

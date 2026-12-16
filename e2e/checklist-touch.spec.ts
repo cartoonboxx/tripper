@@ -1,27 +1,23 @@
 import { expect, test } from '@playwright/test'
+import { mockChecklistsApi } from './fixtures/checklists-api'
 
 test.use({ viewport: { width: 375, height: 812 }, hasTouch: true })
 
 test('a held handle reorders items with a native touch gesture', async ({ page }) => {
-  await page.addInitScript(() => {
-    if (localStorage.getItem('tripper:checklists')) return
-    localStorage.setItem(
-      'tripper:checklists',
-      JSON.stringify([
-        {
-          id: 'touch',
-          title: 'Сборы',
-          tripId: '',
-          items: ['Паспорт', 'Билеты', 'Зарядка'].map((title, index) => ({
-            id: `touch-${index}`,
-            title,
-            checked: index === 0,
-          })),
-        },
-      ]),
-    )
-  })
-  await page.goto('/checklists')
+  await mockChecklistsApi(page, [
+    {
+      id: 'touch',
+      title: 'Сборы',
+      tripId: null,
+      items: ['Паспорт', 'Билеты', 'Зарядка'].map((title, position) => ({
+        id: `touch-${position}`,
+        title,
+        checked: position === 0,
+        position,
+      })),
+    },
+  ])
+  await page.goto('/dashboard/checklists')
   const handles = page.getByRole('button', { name: /^Переместить/ })
   const source = (await handles.first().boundingBox())!
   const target = (await handles.last().boundingBox())!
@@ -38,6 +34,7 @@ test('a held handle reorders items with a native touch gesture', async ({ page }
   await expect(handles.last()).toHaveText('Переместить Паспорт')
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await expect(row).toHaveCSS('position', 'relative')
+  await expect(page.getByRole('button', { name: 'Переместить Паспорт', exact: true })).toBeEnabled()
   await page.reload()
   await expect(handles).toHaveText([
     'Переместить Билеты',

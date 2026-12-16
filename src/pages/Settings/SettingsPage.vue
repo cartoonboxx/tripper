@@ -185,14 +185,11 @@
         <PhLockKey :size="19" />
         <h3>Управление аккаунтом</h3>
       </div>
-      <p :class="sharedStyle.subtle">
-        Это локальная версия Tripper. Изменения данных временно недоступны. Авторизация и
-        синхронизация между устройствами требуют подключения сервера.
-      </p>
+      <p :class="sharedStyle.subtle">Управляйте сеансом и удалением своих данных.</p>
       <div :class="style.settingsAccountRow">
         <div>
           <strong>Завершить сеанс</strong>
-          <p>Завершение сеанса временно недоступно.</p>
+          <p>Выйти из аккаунта на этом устройстве.</p>
         </div>
         <Button
           variant="secondary"
@@ -202,11 +199,63 @@
         </Button>
       </div>
     </Card>
+    <Card :class="style.settingsCard">
+      <SectionHeader
+        header="Удаление аккаунта"
+        level="h2"
+        paragraph="Аккаунт, личные места, чек-листы, категории и созданные вами поездки будут удалены без возможности восстановления. Участники потеряют доступ к этим поездкам." />
+      <Button
+        variant="danger"
+        @click="openAccountDeletion">
+        Удалить аккаунт
+      </Button>
+    </Card>
+    <Modal
+      :open="accountDeletionOpen"
+      title="Удалить аккаунт?"
+      @close="closeAccountDeletion">
+      <form
+        :class="sharedStyle.formStack"
+        @submit.prevent="deleteAccount">
+        <p :class="sharedStyle.subtle">
+          Все ваши сеансы будут завершены. Созданные вами поездки будут удалены для всех участников.
+          Восстановить данные будет невозможно.
+        </p>
+        <Input
+          v-model="deletionPassword"
+          type="password"
+          label="Пароль для подтверждения"
+          autocomplete="current-password"
+          minlength="8"
+          maxlength="128"
+          required
+          :disabled="accountDeleting" />
+        <p
+          v-if="deletionError"
+          :class="sharedStyle.errorText">
+          {{ deletionError }}
+        </p>
+        <div :class="sharedStyle.formActions">
+          <Button
+            variant="secondary"
+            :disabled="accountDeleting"
+            @click="closeAccountDeletion">
+            Отмена
+          </Button>
+          <Button
+            variant="danger"
+            type="submit"
+            :disabled="accountDeleting || !deletionPassword">
+            {{ accountDeleting ? 'Удаляем…' : 'Удалить навсегда' }}
+          </Button>
+        </div>
+      </form>
+    </Modal>
     <Modal
       :open="logout"
       title="Выйти из аккаунта?"
       @close="logout = false">
-      <p :class="sharedStyle.subtle">Завершение сеанса временно недоступно.</p>
+      <p :class="sharedStyle.subtle">Для продолжения работы потребуется снова войти.</p>
       <div :class="sharedStyle.formActions">
         <Button
           variant="secondary"
@@ -256,6 +305,10 @@ export default defineComponent({
       profileError: '',
       profileSaving: false,
       logout: false,
+      accountDeletionOpen: false,
+      accountDeleting: false,
+      deletionPassword: '',
+      deletionError: '',
       passwordForm: { current: '', next: '', confirmation: '' },
       passwordError: '',
       passwordSaving: false,
@@ -289,6 +342,42 @@ export default defineComponent({
     },
   },
   methods: {
+    openAccountDeletion() {
+      this.deletionPassword = ''
+      this.deletionError = ''
+      this.accountDeletionOpen = true
+    },
+    closeAccountDeletion() {
+      if (this.accountDeleting) return
+      this.accountDeletionOpen = false
+      this.deletionPassword = ''
+      this.deletionError = ''
+    },
+    async deleteAccount() {
+      if (this.accountDeleting || !this.deletionPassword) return
+      this.accountDeleting = true
+      this.deletionError = ''
+      try {
+        await apiModule.request<void>(
+          'DELETE',
+          'users/me',
+          {
+            currentPassword: this.deletionPassword,
+          },
+          { notify: false },
+        )
+        apiModule.resetCsrf()
+        this.store.clearData()
+        this.accountDeletionOpen = false
+        this.deletionPassword = ''
+        await this.router.replace('/login')
+        this.$utilsStore.notify('Аккаунт удалён', 'success')
+      } catch (error) {
+        this.deletionError = error instanceof Error ? error.message : 'Не удалось удалить аккаунт.'
+      } finally {
+        this.accountDeleting = false
+      }
+    },
     async addCategory(domain: CategoryDomain) {
       const form = this.categoryForms[domain]
       if (form.saving) return

@@ -7,12 +7,8 @@
 
 .joinCard {
   max-width: 520px;
+  overflow-wrap: anywhere;
   width: 100%;
-
-  > img {
-    height: 220px;
-    width: 100%;
-  }
 
   > div {
     padding: var(--space-8);
@@ -26,7 +22,7 @@
     margin: var(--space-3) 0;
   }
 
-  p:not(.subtle) {
+  > div > p:not(.subtle) {
     font-size: var(--text-sm);
     line-height: 1.9;
     color: var(--muted);

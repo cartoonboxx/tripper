@@ -151,6 +151,19 @@ export const endpoints: ApiEndpoint[] = [
     },
   },
   {
+    id: 'deleteAccount',
+    group: '/users',
+    method: 'DELETE',
+    path: '/users/me',
+    summary: 'Удалить аккаунт',
+    description:
+      'Безвозвратно удаляет аккаунт, личные данные и созданные пользователем поездки для всех участников. Завершает все сеансы и очищает cookie. Требует текущий пароль и CSRF.',
+    access: 'Авторизованный пользователь',
+    status: 204,
+    requestSchema: 'DeleteAccount',
+    request: { currentPassword: '<current-password>' },
+  },
+  {
     id: 'operation7',
     group: '/users',
     method: 'PATCH',
@@ -2256,6 +2269,14 @@ export const tables: OrmTable[] = [
 ]
 
 export const dtoSchemas: Record<string, Record<string, unknown>> = {
+  DeleteAccount: {
+    type: 'object',
+    required: ['currentPassword'],
+    additionalProperties: false,
+    properties: {
+      currentPassword: { type: 'string', minLength: 8, maxLength: 128 },
+    },
+  },
   PhotoUpload: {
     type: 'object',
     properties: { file: { type: 'string', format: 'binary' } },

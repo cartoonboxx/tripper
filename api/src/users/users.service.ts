@@ -3,6 +3,12 @@ import { hashPassword, verifyPassword } from './password.js';
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { DataSource, IsNull, MoreThan, Not, QueryFailedError } from 'typeorm';
 import { randomUUID } from 'node:crypto';
+import { TripsEntity } from '../trips/entities/trips.entity.js';
+import { InvitationsEntity } from './entities/invitation.entity.js';
+import { CategoriesEntity } from '../categories/entities/category.entity.js';
+import { PlacesEntity } from '../places/entities/place.entity.js';
+import { ExpensesEntity } from '../trips/entities/expense.entity.js';
+import { DeleteAccountDto } from './dto/delete-account.dto.js';
 import { SessionsEntity } from '../sessions/entities/session.entity.js';
 
 import { UsersEntity } from './entities/users.entity.js';
@@ -12,6 +18,44 @@ import type { AuthenticatedSession } from '../types/authenticated-request.js';
 @Injectable()
 export class UsersService {
   constructor(private readonly dataSource: DataSource) {}
+
+  async removeMe(
+    userId: string,
+    authenticatedSession: AuthenticatedSession,
+    dto: DeleteAccountDto,
+  ): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const user = await manager.findOne(UsersEntity, {
+        where: { id: userId },
+        select: { id: true, passwordHash: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const session = await manager.findOne(SessionsEntity, {
+        where: {
+          userId,
+          id: authenticatedSession.id,
+          tokenHash: authenticatedSession.tokenHash,
+          revokedAt: IsNull(),
+          expiresAt: MoreThan(new Date()),
+        },
+      });
+      if (!user || !session) throw new UnauthorizedException('Требуется вход');
+      if (!(await verifyPassword(dto.currentPassword, user.passwordHash))) {
+        throw new UnauthorizedException('Неверный текущий пароль');
+      }
+
+      await manager.delete(InvitationsEntity, { createdById: userId });
+      await manager.delete(TripsEntity, { createdById: userId });
+      const categories = await manager.find(CategoriesEntity, { where: { ownerId: userId } });
+      for (const category of categories) {
+        // Categories can be used in other participants' trips; preserve those records.
+        await manager.update(ExpensesEntity, { categoryId: category.id }, { categoryId: null });
+        await manager.update(PlacesEntity, { categoryId: category.id }, { categoryId: null });
+      }
+      await manager.delete(CategoriesEntity, { ownerId: userId });
+      await manager.delete(UsersEntity, { id: userId });
+    });
+  }
 
   async updatePassword(
     userId: string,

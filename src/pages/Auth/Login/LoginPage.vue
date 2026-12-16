@@ -38,11 +38,14 @@
     </form>
     <p :class="style.authSwitch">
       Ещё нет аккаунта?
-      <AppLink to="/registration">Зарегистрироваться</AppLink>
+      <AppLink :to="{ path: '/registration', query: { redirect: $route.query.redirect } }">
+        Зарегистрироваться
+      </AppLink>
     </p>
   </AuthLayout>
 </template>
 <script lang="ts">
+import { authRedirect } from '@/router/authRedirect'
 import { defineComponent } from 'vue'
 import { PhArrowRight } from '@phosphor-icons/vue'
 import AuthLayout from '@/components/auth/AuthLayout/AuthLayout.vue'
@@ -89,7 +92,7 @@ export default defineComponent({
           password: this.password,
         })
 
-        this.$router.push('/dashboard')
+        await this.$router.replace(authRedirect(this.$route.query.redirect))
       } catch (error) {
         if (!(error instanceof ApiError))
           useUtilsStore().notify('Не удалось войти в аккаунт.', 'error')

@@ -2,13 +2,24 @@ import { photoUrl } from '@/api/media'
 import type { ExpenseForm, ExpenseSummary } from '@/types/expense.types'
 import { defineStore } from 'pinia'
 import apiModule, { type ApiResponse } from '@/api/apiModule'
-import { fetchTravelData, mapTrip, mapEvent } from '@/api/travel'
+import { fetchTravelData, mapTrip, mapEvent, mapChecklist } from '@/api/travel'
 import { initialChecklists } from '@/data/trips.data'
 import { defaultCategories } from '@/data/categories.data'
-import type { Trip, PlanEvent, Place, Participant, SelectOption, Profile } from '@/types/trip.types'
+import type {
+  Trip,
+  PlanEvent,
+  Place,
+  Participant,
+  SelectOption,
+  Profile,
+  Checklist,
+} from '@/types/trip.types'
 import type { TravelState, TravelLoadRequest } from '@/types/travel.types'
 import type { Category, CategoryDomain } from '@/types/category.types'
 import type {
+  ApiInvitation,
+  ApiChecklist,
+  ApiChecklistItem,
   ApiPlace,
   SavePlacePayload,
   ApiProfile,
@@ -45,6 +56,104 @@ export const useTravelStore = defineStore('travel', {
     },
   },
   actions: {
+    // checklists
+    setChecklist(row: ApiChecklist): Checklist {
+      const checklist = mapChecklist(row)
+      const index = this.checklists.findIndex((list) => list.id === checklist.id)
+      if (index === -1) this.checklists.push(checklist)
+      else this.checklists.splice(index, 1, checklist)
+      return checklist
+    },
+    async saveChecklist(
+      title: string,
+      tripId: string | null = null,
+      id?: string,
+    ): Promise<Checklist> {
+      const userId = this.userId
+      let response: ApiResponse<ApiChecklist>
+      if (id) {
+        response = await apiModule.patch<ApiResponse<ApiChecklist>>(
+          `checklists/${encodeURIComponent(id)}`,
+          { title: title.trim() },
+          { notify: false },
+        )
+      } else {
+        response = await apiModule.post<ApiResponse<ApiChecklist>>(
+          'checklists',
+          { title: title.trim(), tripId },
+          { notify: false },
+        )
+      }
+      if (this.userId !== userId) throw new Error('Аккаунт изменился. Откройте чек-листы заново.')
+      return this.setChecklist(response.data)
+    },
+    async copyChecklist(id: string, tripId: string): Promise<Checklist> {
+      const userId = this.userId
+      const response = await apiModule.post<ApiResponse<ApiChecklist>>(
+        `checklists/${encodeURIComponent(id)}/copy`,
+        { tripId },
+        { notify: false },
+      )
+      if (this.userId !== userId) throw new Error('Аккаунт изменился. Откройте чек-листы заново.')
+      return this.setChecklist(response.data)
+    },
+    async deleteChecklist(id: string): Promise<void> {
+      const userId = this.userId
+      await apiModule.delete(`checklists/${encodeURIComponent(id)}`, { notify: false })
+      if (this.userId !== userId) return
+      this.checklists = this.checklists.filter((list) => list.id !== id)
+    },
+    async addChecklistItem(id: string, title: string): Promise<void> {
+      const userId = this.userId
+      const response = await apiModule.post<ApiResponse<ApiChecklistItem>>(
+        `checklists/${encodeURIComponent(id)}/items`,
+        { title: title.trim() },
+        { notify: false },
+      )
+      if (this.userId !== userId) throw new Error('Аккаунт изменился. Откройте чек-листы заново.')
+      const checklist = this.checklists.find((list) => list.id === id)
+      if (!checklist) return
+      const item = response.data
+      checklist.items.push({ id: item.id, title: item.title, checked: item.checked })
+    },
+    async updateChecklistItem(
+      id: string,
+      itemId: string,
+      payload: { title?: string; checked?: boolean },
+    ): Promise<void> {
+      const userId = this.userId
+      const response = await apiModule.patch<ApiResponse<ApiChecklistItem>>(
+        `checklists/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`,
+        payload,
+        { notify: false },
+      )
+      if (this.userId !== userId) throw new Error('Аккаунт изменился. Откройте чек-листы заново.')
+      const checklist = this.checklists.find((list) => list.id === id)
+      const index = checklist?.items.findIndex((item) => item.id === itemId) ?? -1
+      if (!checklist || index === -1) return
+      const item = response.data
+      checklist.items.splice(index, 1, { id: item.id, title: item.title, checked: item.checked })
+    },
+    async deleteChecklistItem(id: string, itemId: string): Promise<void> {
+      const userId = this.userId
+      await apiModule.delete(
+        `checklists/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`,
+        { notify: false },
+      )
+      if (this.userId !== userId) return
+      const checklist = this.checklists.find((list) => list.id === id)
+      if (checklist) checklist.items = checklist.items.filter((item) => item.id !== itemId)
+    },
+    async reorderChecklistItems(id: string, itemIds: string[]): Promise<void> {
+      const userId = this.userId
+      const response = await apiModule.put<ApiResponse<ApiChecklist>>(
+        `checklists/${encodeURIComponent(id)}/item-order`,
+        { itemIds },
+        { notify: false },
+      )
+      if (this.userId !== userId) throw new Error('Аккаунт изменился. Откройте чек-листы заново.')
+      this.setChecklist(response.data)
+    },
     // categories
     async addCategory(domain: CategoryDomain, name: string): Promise<Category> {
       const userId = this.userId
@@ -131,6 +240,29 @@ export const useTravelStore = defineStore('travel', {
       for (const event of this.events) {
         if (event.placeId === id) event.placeId = undefined
       }
+    },
+    async createInvitation(tripId: string): Promise<ApiInvitation> {
+      const response = await apiModule.post<ApiResponse<ApiInvitation>>(
+        `trips/${encodeURIComponent(tripId)}/invitations`,
+        { expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(), maxUses: 10 },
+        { notify: false },
+      )
+      return response.data
+    },
+    async revokeInvitation(tripId: string, id: string) {
+      await apiModule.delete(
+        `trips/${encodeURIComponent(tripId)}/invitations/${encodeURIComponent(id)}`,
+        { notify: false },
+      )
+    },
+    async acceptInvitation(token: string) {
+      const response = await apiModule.post<ApiResponse<ApiTrip>>(
+        `invitations/${encodeURIComponent(token)}/accept`,
+        undefined,
+        { notify: false },
+      )
+      this.loaded = false
+      return response.data.id
     },
     async removeMember(tripId: string, id: string): Promise<void> {
       if (!this.editable(tripId)) throw new Error('Удалять участников может только организатор.')

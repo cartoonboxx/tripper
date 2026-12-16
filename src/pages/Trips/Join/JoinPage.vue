@@ -1,21 +1,27 @@
 <template>
   <div :class="style.joinPage">
+    <p v-if="loading">Загружаем приглашение…</p>
     <Card
-      v-if="trip"
+      v-else-if="trip"
       :class="style.joinCard">
-      <img
-        v-if="trip.image"
-        :src="trip.image"
-        :alt="trip.name" />
       <div>
         <span :class="[sharedStyle.eyebrow, style.eyebrow]">ВАС ПРИГЛАШАЮТ В ПУТЕШЕСТВИЕ</span>
-        <h1>{{ trip.name }}</h1>
-        <p :class="[sharedStyle.subtle, style.subtle]">{{ dateRange(trip.start, trip.end) }}</p>
+        <SectionHeader
+          :header="trip.name"
+          :paragraph="trip.country + ' · ' + dateRange(trip.startDate, trip.endDate)"
+          level="h1" />
         <Badge>Только просмотр</Badge>
-        <p>Посмотрите маршрут, сохранённые места и планы поездки.</p>
-        <Button @click="join">
+        <p>Вы сможете посмотреть маршрут, сохранённые места и планы поездки.</p>
+        <p
+          v-if="error"
+          :class="[sharedStyle.errorText, style.subtle]">
+          {{ error }}
+        </p>
+        <Button
+          :disabled="joining"
+          @click="join">
           <PhUsers :size="16" />
-          Открыть поездку
+          {{ joining ? 'Открываем поездку…' : 'Присоединиться к поездке' }}
         </Button>
         <AppLink
           to="/"
@@ -27,9 +33,18 @@
     <EmptyState
       v-else
       title="Приглашение недоступно"
-      description="Поездка не найдена."
+      :description="error"
       :icon="PhLink">
-      <Button to="/">На главную</Button>
+      <Button
+        v-if="retry"
+        @click="preview">
+        Попробовать снова
+      </Button>
+      <Button
+        v-else
+        to="/">
+        На главную
+      </Button>
     </EmptyState>
   </div>
 </template>
@@ -40,37 +55,86 @@ import { defineComponent, markRaw } from 'vue'
 import { PhLink, PhUsers } from '@phosphor-icons/vue'
 import { useTravelStore } from '@/stores/travel'
 import { Card, Button, Badge, EmptyState } from '@/components/ui'
+import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import { dateRange } from '@/composables/format'
+import apiModule, { ApiError, type ApiResponse } from '@/api/apiModule'
+import type { ApiInvitationPreview } from '@/types/travelApi.types'
 
 export default defineComponent({
   name: 'JoinPage',
-  components: { PhUsers, Card, Button, Badge, EmptyState },
+  components: { PhUsers, Card, Button, Badge, EmptyState, SectionHeader },
   data() {
     return {
       sharedStyle,
       style,
       PhLink: markRaw(PhLink),
+      trip: null as ApiInvitationPreview['trip'] | null,
+      loading: true,
+      joining: false,
+      retry: false,
+      error: '',
     }
   },
   computed: {
-    store(): ReturnType<typeof useTravelStore> {
-      return useTravelStore()
+    token() {
+      return String(this.$route.params.token)
     },
-    router() {
-      return this.$router
-    },
-    route() {
-      return this.$route
-    },
-    trip() {
-      return this.store.trips.find((t) => t.id === this.route.params.tripId)
-    },
+  },
+  watch: {
+    token: { immediate: true, handler: 'preview' },
   },
   methods: {
     dateRange,
-    join() {
-      if (!this.trip) return
-      this.router.push(`/dashboard/trips/${this.trip.id}/plan`)
+    showError(error: unknown) {
+      if (error instanceof ApiError && [404, 410].includes(error.status)) {
+        this.trip = null
+        this.retry = false
+        this.error =
+          'Ссылка недействительна или лимит вступлений исчерпан. Попросите организатора прислать новую ссылку.'
+        return
+      }
+      this.retry = true
+      this.error = error instanceof Error ? error.message : 'Не удалось загрузить приглашение.'
+    },
+    async preview() {
+      const token = this.token
+      this.loading = true
+      this.trip = null
+      this.error = ''
+      this.joining = false
+      try {
+        if (!/^[a-f0-9]{64}$/.test(token)) throw new ApiError('Приглашение недействительно', 404)
+        const response = await apiModule.get<ApiResponse<ApiInvitationPreview>>(
+          `invitations/${token}`,
+          { notify: false },
+        )
+        if (this.token === token) this.trip = response.data.trip
+      } catch (error) {
+        if (this.token === token) this.showError(error)
+      } finally {
+        if (this.token === token) this.loading = false
+      }
+    },
+    async join() {
+      if (!this.trip || this.joining) return
+      const token = this.token
+      this.joining = true
+      this.error = ''
+      try {
+        const tripId = await useTravelStore().acceptInvitation(token)
+        if (this.token !== token) return
+        await this.$router.replace({ name: 'trip-plan', params: { tripId } })
+      } catch (error) {
+        if (this.token !== token) return
+        if (error instanceof ApiError && error.status === 401) {
+          useTravelStore().clearData()
+          await this.$router.push({ name: 'login', query: { redirect: this.$route.path } })
+        } else {
+          this.showError(error)
+        }
+      } finally {
+        if (this.token === token) this.joining = false
+      }
     },
   },
 })

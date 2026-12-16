@@ -69,6 +69,8 @@
       </div>
     </div>
     <InviteForm
+      v-if="canEdit"
+      :key="tripId"
       :open="inviting"
       :trip-id="tripId"
       @close="inviting = false" />

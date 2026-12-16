@@ -3,6 +3,15 @@ import type { CurrentApiRoute } from './ApiDocs.types'
 // Route paths and status codes checked against the current NestJS controllers.
 export const currentRoutes: CurrentApiRoute[] = [
   {
+    method: 'DELETE',
+    path: '/users/me',
+    status: 204,
+    source: 'api/src/users/users.controller.ts',
+    handler: 'removeMe',
+    description:
+      'Проверяет текущий пароль и активную сессию; удаляет аккаунт, личные данные и созданные пользователем поездки. Требуется CSRF, cookie очищаются.',
+  },
+  {
     method: 'POST',
     path: '/trips/:tripId/expenses/from-analysis',
     status: 200,

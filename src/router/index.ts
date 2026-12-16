@@ -1,3 +1,4 @@
+import { authRedirect } from './authRedirect'
 import { createRouter, createWebHistory } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TripLayout from '@/components/trip/TripLayout/TripLayout.vue'
@@ -33,7 +34,7 @@ const router = createRouter({
       meta: { title: 'Регистрация', guestOnly: true },
     },
     {
-      path: '/join/:tripId',
+      path: '/join/:token',
       name: 'join',
       component: () => import('@/pages/Trips/Join/JoinPage.vue'),
       meta: { title: 'Приглашение' },
@@ -227,7 +228,7 @@ router.beforeEach(async (to) => {
 
   try {
     const response = await apiModule.get<ApiResponse<ApiProfile>>('users/me', { notify: false })
-    if (guestOnly) return { name: 'dashboard', replace: true }
+    if (guestOnly) return authRedirect(to.query.redirect)
 
     await useTravelStore().loadData(response.data)
     return true
