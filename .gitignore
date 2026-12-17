@@ -44,3 +44,4 @@ playwright-report/
 api/.env
 
 /.env
+/ARCHITECTURE_TASK.md
