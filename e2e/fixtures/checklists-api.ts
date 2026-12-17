@@ -14,14 +14,14 @@ interface List {
 }
 
 export async function mockChecklistsApi(page: Page, lists: List[] = []) {
-  const state = { lists, fail: '', writes: [] as string[], counter: 0 }
+  const state = { lists, role: 'organizer', fail: '', writes: [] as string[], counter: 0 }
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
     const path = url.pathname.replace('/api/v1/', '')
     const method = request.method()
     const headers = {
-      'Access-Control-Allow-Origin': 'http://localhost:5173',
+      'Access-Control-Allow-Origin': request.headers().origin || 'http://localhost:5173',
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Headers': 'Content-Type, X-CSRF-Token',
       'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
@@ -128,7 +128,7 @@ export async function mockChecklistsApi(page: Page, lists: List[] = []) {
           country: 'Италия',
           startDate: '2099-01-01',
           endDate: '2099-01-03',
-          role: 'organizer',
+          role: state.role,
         },
       ],
     }

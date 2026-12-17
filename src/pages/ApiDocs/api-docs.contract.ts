@@ -123,7 +123,7 @@ export function buildOpenApi() {
       title: 'Tripper API — проект контракта',
       version: '0.3.0-draft',
       description:
-        'HTTP-контракт на основе TypeORM Entity PostgreSQL. Авторизация, профиль, маршруты поездок и приглашения реализованы. Для мест, категорий, чек-листов и медиа часть контракта остаётся целевой. SQL-экспорт отражает текущие модели.',
+        'HTTP-контракт на основе TypeORM Entity PostgreSQL. Авторизация, профиль, маршруты поездок и приглашения реализованы. Доступны места, категории, чек-листы и загрузка фотографий. Фактические маршруты перечислены в x-current-backend. SQL-экспорт отражает текущие модели.',
     },
     servers: [{ url: '/api/v1', description: 'Базовый путь NestJS API' }],
     tags: [...new Set(endpoints.map((endpoint) => endpoint.group))].map((name) => ({ name })),
