@@ -124,6 +124,22 @@ export class ChecklistsService {
   async create(userId: string, dto: CreateChecklistDto) {
     return this.dataSource.transaction(async (manager) => {
       if (dto.tripId) await this.tripAccess(manager, userId, dto.tripId);
+      if (dto.clientId) {
+        const previous = await manager.findOneBy(ChecklistEntity, {
+          id: dto.clientId,
+          ownerId: userId,
+        });
+        if (previous)
+          return { data: this.checklistData(previous, await this.items(manager, previous.id)) };
+        const checklist = manager.create(ChecklistEntity, {
+          id: dto.clientId,
+          ownerId: userId,
+          title: dto.title,
+          tripId: dto.tripId ?? null,
+        });
+        await manager.insert(ChecklistEntity, checklist);
+        return { data: this.checklistData(checklist, []) };
+      }
       const checklist = await manager.save(
         ChecklistEntity,
         manager.create(ChecklistEntity, {
@@ -195,6 +211,19 @@ export class ChecklistsService {
       await this.owned(manager, userId, id, true);
       const items = await this.items(manager, id);
       const position = items.length ? items[items.length - 1].position + 1 : 0;
+      if (dto.clientId) {
+        const previous = items.find((item) => item.id === dto.clientId);
+        if (previous) return { data: previous };
+        const item = manager.create(ChecklistItemsEntity, {
+          id: dto.clientId,
+          checklistId: id,
+          title: dto.title,
+          checked: false,
+          position,
+        });
+        await manager.insert(ChecklistItemsEntity, item);
+        return { data: item };
+      }
       return {
         data: await manager.save(
           ChecklistItemsEntity,

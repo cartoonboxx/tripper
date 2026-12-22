@@ -1575,6 +1575,18 @@ export const tables: OrmTable[] = [
         constraint: '',
         description: 'Дата отзыва; NULL для неотозванной записи',
       },
+      {
+        name: 'push_subscription',
+        type: 'jsonb',
+        constraint: '',
+        description: 'Подписка Web Push текущего устройства',
+      },
+      {
+        name: 'push_sent_on',
+        type: 'date',
+        constraint: '',
+        description: 'Последний день отправки напоминания по UTC',
+      },
     ],
     constraints: [
       'PRIMARY KEY (id)',

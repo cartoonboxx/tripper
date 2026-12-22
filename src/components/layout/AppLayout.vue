@@ -92,10 +92,19 @@
         </div>
       </header>
       <div
-        v-if="!online"
+        v-if="offline || pending || updateReady"
         :class="style.offlineBanner">
-        <PhWifiSlash :size="20" />
-        Вы офлайн.
+        <PhWifiSlash
+          v-if="offline"
+          :size="20" />
+        <span v-if="offline">Вы офлайн.</span>
+        <span v-if="pending">Изменения чек-листов ожидают синхронизации</span>
+        <Button
+          v-if="updateReady"
+          size="sm"
+          @click="applyUpdate(true)">
+          Обновить Tripper
+        </Button>
       </div>
       <main :class="style.mainContent"><RouterView /></main>
       <footer :class="style.appFooter">
@@ -108,6 +117,8 @@
 </template>
 
 <script lang="ts">
+import { offline, pending } from '@/stores/offline'
+import { applyUpdate, updateReady } from '@/pwa'
 import sharedStyle from '@/styles/shared.module.scss'
 import style from './AppLayout.module.scss'
 import { defineComponent } from 'vue'
@@ -156,7 +167,10 @@ export default defineComponent({
       sharedStyle,
       style,
       userPopup: false,
-      online: navigator.onLine,
+      offline,
+      pending,
+      applyUpdate,
+      updateReady,
       PhCaretDown: markRawValue(PhCaretDown),
       PhCaretRight: markRawValue(PhCaretRight),
       PhCompass: markRawValue(PhCompass),
@@ -184,22 +198,11 @@ export default defineComponent({
     isCurrent(to: string) {
       return to === '/dashboard' ? this.route.path === '/dashboard' : this.route.path.startsWith(to)
     },
-    updateOnline() {
-      this.online = navigator.onLine
-    },
     async toLogout() {
       await apiModule.post('auth/logout')
       this.store.clearData()
       this.$router.push('/')
     },
-  },
-  mounted() {
-    window.addEventListener('online', this.updateOnline)
-    window.addEventListener('offline', this.updateOnline)
-  },
-  beforeUnmount() {
-    window.removeEventListener('online', this.updateOnline)
-    window.removeEventListener('offline', this.updateOnline)
   },
 })
 </script>

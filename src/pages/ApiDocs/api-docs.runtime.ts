@@ -4,6 +4,48 @@ import type { CurrentApiRoute } from './ApiDocs.types'
 export const currentRoutes: CurrentApiRoute[] = [
   {
     method: 'DELETE',
+    path: '/push',
+    status: 204,
+    source: 'api/src/sessions/push.controller.ts',
+    handler: 'unsubscribe',
+    description: 'Отключает напоминания для текущей сессии. Требуется CSRF.',
+  },
+  {
+    method: 'PUT',
+    path: '/push',
+    status: 204,
+    source: 'api/src/sessions/push.controller.ts',
+    handler: 'subscribe',
+    description: 'Сохраняет endpoint и ключи Web Push для напоминаний о поездках. Требуется CSRF.',
+  },
+  {
+    method: 'GET',
+    path: '/push',
+    status: 200,
+    source: 'api/src/sessions/push.controller.ts',
+    handler: 'settings',
+    description: 'Возвращает публичный ключ VAPID и состояние подписки текущей сессии.',
+  },
+  {
+    method: 'GET',
+    path: '/transfer',
+    status: 200,
+    source: 'api/src/trips/transfer.controller.ts',
+    handler: 'exportData',
+    description:
+      'Выгружает созданные пользователем поездки с событиями и расходами, личные места, категории и чек-листы в формате JSON Tripper версии 1.',
+  },
+  {
+    method: 'POST',
+    path: '/transfer',
+    status: 201,
+    source: 'api/src/trips/transfer.controller.ts',
+    handler: 'importData',
+    description:
+      'Принимает содержимое поля data из GET /transfer до 10 МБ. Создаёт копии за одну транзакцию и возвращает количество поездок, мест и чек-листов. Требуется CSRF.',
+  },
+  {
+    method: 'DELETE',
     path: '/users/me',
     status: 204,
     source: 'api/src/users/users.controller.ts',
@@ -131,7 +173,7 @@ export const currentRoutes: CurrentApiRoute[] = [
     source: 'api/src/checklists/checklists.controller.ts',
     handler: 'create',
     description:
-      'Создаёт личный чек-лист в библиотеке или в поездке, в которой пользователь состоит.',
+      'Создаёт личный чек-лист в библиотеке или в поездке, в которой пользователь состоит. Для офлайн-синхронизации принимает clientId (UUID v4).',
   },
   {
     method: 'POST',
@@ -148,7 +190,8 @@ export const currentRoutes: CurrentApiRoute[] = [
     status: 201,
     source: 'api/src/checklists/checklists.controller.ts',
     handler: 'createItem',
-    description: 'Добавляет пункт в свой чек-лист.',
+    description:
+      'Добавляет пункт в свой чек-лист. При повторе с тем же clientId возвращает созданный пункт.',
   },
   {
     method: 'POST',

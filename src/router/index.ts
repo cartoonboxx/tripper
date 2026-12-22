@@ -1,3 +1,4 @@
+import { restoreTravel, offline } from '@/stores/offline'
 import { authRedirect } from './authRedirect'
 import { createRouter, createWebHistory } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -227,10 +228,12 @@ router.beforeEach(async (to) => {
   if (!requiresAuth && !guestOnly) return true
 
   try {
+    if (!navigator.onLine) throw new ApiError('Нет подключения к сети.')
     const response = await apiModule.get<ApiResponse<ApiProfile>>('users/me', { notify: false })
     if (guestOnly) return authRedirect(to.query.redirect)
 
-    await useTravelStore().loadData(response.data)
+    await useTravelStore().loadData(response.data, offline.value)
+    offline.value = false
     return true
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
@@ -243,6 +246,14 @@ router.beforeEach(async (to) => {
       }
     }
 
+    if (
+      error instanceof ApiError &&
+      (['NETWORK_ERROR', 'TIMEOUT'].includes(error.code) || [502, 503, 504].includes(error.status))
+    ) {
+      if (guestOnly) return true
+      if (await restoreTravel(useTravelStore()).catch(() => false)) return true
+      return { name: 'login', query: { redirect: to.fullPath } }
+    }
     useUtilsStore().notify(
       error instanceof Error ? error.message : 'Не удалось загрузить данные.',
       'error',

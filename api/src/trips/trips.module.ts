@@ -1,3 +1,5 @@
+import { TransferController } from './transfer.controller.js';
+import { TransferService } from './transfer.service.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TripsEntity } from './entities/trips.entity.js';
 import { TripMembersEntity } from './entities/trip-member.entity.js';
@@ -30,8 +32,9 @@ import { SessionsModule } from '../sessions/sessions.module.js';
     ]),
     SessionsModule,
   ],
-  controllers: [TripsController, TripExtrasController, InvitationsController],
+  controllers: [TransferController, TripsController, TripExtrasController, InvitationsController],
   providers: [
+    TransferService,
     TripsService,
     TripExpensesService,
     TripMembersService,

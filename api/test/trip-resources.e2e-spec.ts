@@ -168,6 +168,112 @@ describe.skipIf(process.env.TRIP_DATABASE_TESTS !== 'true')(
     }
     const http = () => request(app.getHttpServer());
 
+    it('replays offline creates once and rejects a different session owner', async () => {
+      const clientId = randomUUID();
+      const itemId = randomUUID();
+      for (let i = 0; i < 2; i++) {
+        await http()
+          .post('/checklists')
+          .set(auth())
+          .send({ title: 'Документы', clientId })
+          .expect(201);
+        await http()
+          .post('/checklists/' + clientId + '/items')
+          .set(auth())
+          .send({ title: 'Паспорт', clientId: itemId })
+          .expect(201);
+      }
+      expect(await db.manager.countBy(ChecklistItemsEntity, { checklistId: clientId })).toBe(1);
+      await http()
+        .patch('/checklists/' + clientId)
+        .set(auth())
+        .set('X-Tripper-User', viewer.id)
+        .send({ title: 'Wrong' })
+        .expect(401);
+    });
+
+    it('rejects unknown push services and requires a valid session', async () => {
+      await http().get('/push').expect(401);
+      await http().get('/push').set(auth()).expect(200);
+      await http()
+        .put('/push')
+        .set(auth())
+        .send({
+          endpoint: 'https://example.org/push',
+          keys: { auth: 'a'.repeat(22), p256dh: 'b'.repeat(87) },
+        })
+        .expect(422);
+      await http().delete('/push').set(auth()).expect(204);
+    });
+
+    it('transfers owned data with new references and rolls back invalid files', async () => {
+      const category = await db.manager.save(
+        db.manager.create(CategoriesEntity, { ownerId: owner.id, name: 'Cafe', domain: 'places' }),
+      );
+      const place = await db.manager.save(
+        db.manager.create(PlacesEntity, {
+          ownerId: owner.id,
+          name: 'Lunch',
+          categoryId: category.id,
+        }),
+      );
+      const event = await db.manager.save(
+        db.manager.create(PlanEventsEntity, {
+          tripId: trip.id,
+          title: 'Lunch',
+          placeId: place.id,
+          startDate: trip.startDate,
+          endDate: trip.startDate,
+          startTime: '11:00',
+          endTime: '12:00',
+        }),
+      );
+      await db.manager.insert(ExpensesEntity, {
+        tripId: trip.id,
+        title: 'Food',
+        amount: '15.00',
+        sourceEventId: event.id,
+      });
+      const list = await db.manager.save(
+        db.manager.create(ChecklistEntity, { ownerId: owner.id, tripId: trip.id, title: 'Pack' }),
+      );
+      await db.manager.insert(ChecklistItemsEntity, {
+        checklistId: list.id,
+        title: 'Bag',
+        checked: true,
+        position: 0,
+      });
+      const file = (await http().get('/transfer').set(auth()).expect(200)).body.data;
+      expect(JSON.stringify(file)).not.toContain(owner.id);
+      await http()
+        .post('/transfer')
+        .set(auth(viewer))
+        .send({ ...file, version: 2 })
+        .expect(422);
+      await http()
+        .post('/transfer')
+        .set(auth(viewer))
+        .send({ ...file, trips: [{ ...file.trips[0], createdById: owner.id }] })
+        .expect(422);
+      expect((await http().get('/transfer').set(auth(viewer))).body.data.trips).toEqual([]);
+      await http()
+        .post('/transfer')
+        .set(auth(viewer))
+        .send({ ...file, checklists: [{ title: 'Bad', items: [], tripId: randomUUID() }] })
+        .expect(422);
+      expect(await db.manager.countBy(TripsEntity, { createdById: viewer.id })).toBe(0);
+      await http().post('/transfer').set(auth(viewer)).send(file).expect(201);
+      const copy = (await http().get('/transfer').set(auth(viewer))).body.data;
+      expect(copy.trips[0].id).not.toBe(trip.id);
+      expect(copy.events[0].placeId).toBe(copy.places[0].id);
+      expect(copy.places[0].categoryId).toBe(copy.categories[0].id);
+      expect(copy.expenses[0].sourceEventId).toBe(copy.events[0].id);
+      expect(copy.checklists[0]).toMatchObject({
+        tripId: copy.trips[0].id,
+        items: [{ title: 'Bag', checked: true }],
+      });
+    });
+
     it('persists checklist CRUD, item edits, checks and reordering with owner isolation', async () => {
       await http()
         .post('/checklists')

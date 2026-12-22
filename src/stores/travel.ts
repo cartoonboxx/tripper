@@ -1,3 +1,4 @@
+import { editOffline, flushChanges, forgetTravel, queueEdits, cloneLists } from './offline'
 import { photoUrl } from '@/api/media'
 import type { ExpenseForm, ExpenseSummary } from '@/types/expense.types'
 import { defineStore } from 'pinia'
@@ -69,6 +70,32 @@ export const useTravelStore = defineStore('travel', {
       tripId: string | null = null,
       id?: string,
     ): Promise<Checklist> {
+      if (queueEdits.value || !navigator.onLine) {
+        const lists = cloneLists(this.checklists)
+        const listId = id ?? crypto.randomUUID()
+        const list = lists.find((row) => row.id === listId)
+        if (list) {
+          list.title = title.trim()
+          await editOffline(
+            this,
+            { method: 'PATCH', path: 'checklists/' + listId, body: { title: list.title } },
+            lists,
+          )
+          return list
+        }
+        const created = { id: listId, title: title.trim(), tripId: tripId ?? '', items: [] }
+        lists.push(created)
+        await editOffline(
+          this,
+          {
+            method: 'POST',
+            path: 'checklists',
+            body: { title: created.title, tripId, clientId: listId },
+          },
+          lists,
+        )
+        return created
+      }
       const userId = this.userId
       let response: ApiResponse<ApiChecklist>
       if (id) {
@@ -98,12 +125,36 @@ export const useTravelStore = defineStore('travel', {
       return this.setChecklist(response.data)
     },
     async deleteChecklist(id: string): Promise<void> {
+      if (queueEdits.value || !navigator.onLine) {
+        const lists = cloneLists(this.checklists)
+        return editOffline(
+          this,
+          { method: 'DELETE', path: 'checklists/' + id },
+          lists.filter((row) => row.id !== id),
+        )
+      }
       const userId = this.userId
       await apiModule.delete(`checklists/${encodeURIComponent(id)}`, { notify: false })
       if (this.userId !== userId) return
       this.checklists = this.checklists.filter((list) => list.id !== id)
     },
     async addChecklistItem(id: string, title: string): Promise<void> {
+      if (queueEdits.value || !navigator.onLine) {
+        const lists = cloneLists(this.checklists)
+        const list = lists.find((row) => row.id === id)
+        if (!list) throw new Error('Чек-лист не найден')
+        const clientId = crypto.randomUUID()
+        list.items.push({ id: clientId, title: title.trim(), checked: false })
+        return editOffline(
+          this,
+          {
+            method: 'POST',
+            path: 'checklists/' + id + '/items',
+            body: { title: title.trim(), clientId },
+          },
+          lists,
+        )
+      }
       const userId = this.userId
       const response = await apiModule.post<ApiResponse<ApiChecklistItem>>(
         `checklists/${encodeURIComponent(id)}/items`,
@@ -121,6 +172,19 @@ export const useTravelStore = defineStore('travel', {
       itemId: string,
       payload: { title?: string; checked?: boolean },
     ): Promise<void> {
+      if (queueEdits.value || !navigator.onLine) {
+        const lists = cloneLists(this.checklists)
+        const list = lists.find((row) => row.id === id)
+        if (!list) throw new Error('Чек-лист не найден')
+        const item = list.items.find((row) => row.id === itemId)
+        if (!item) throw new Error('Пункт не найден')
+        Object.assign(item, payload)
+        return editOffline(
+          this,
+          { method: 'PATCH', path: 'checklists/' + id + '/items/' + itemId, body: payload },
+          lists,
+        )
+      }
       const userId = this.userId
       const response = await apiModule.patch<ApiResponse<ApiChecklistItem>>(
         `checklists/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`,
@@ -135,6 +199,17 @@ export const useTravelStore = defineStore('travel', {
       checklist.items.splice(index, 1, { id: item.id, title: item.title, checked: item.checked })
     },
     async deleteChecklistItem(id: string, itemId: string): Promise<void> {
+      if (queueEdits.value || !navigator.onLine) {
+        const lists = cloneLists(this.checklists)
+        const list = lists.find((row) => row.id === id)
+        if (!list) throw new Error('Чек-лист не найден')
+        list.items = list.items.filter((row) => row.id !== itemId)
+        return editOffline(
+          this,
+          { method: 'DELETE', path: 'checklists/' + id + '/items/' + itemId },
+          lists,
+        )
+      }
       const userId = this.userId
       await apiModule.delete(
         `checklists/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`,
@@ -145,6 +220,17 @@ export const useTravelStore = defineStore('travel', {
       if (checklist) checklist.items = checklist.items.filter((item) => item.id !== itemId)
     },
     async reorderChecklistItems(id: string, itemIds: string[]): Promise<void> {
+      if (queueEdits.value || !navigator.onLine) {
+        const lists = cloneLists(this.checklists)
+        const list = lists.find((row) => row.id === id)
+        if (!list) throw new Error('Чек-лист не найден')
+        list.items.sort((a, b) => itemIds.indexOf(a.id) - itemIds.indexOf(b.id))
+        return editOffline(
+          this,
+          { method: 'PUT', path: 'checklists/' + id + '/item-order', body: { itemIds } },
+          lists,
+        )
+      }
       const userId = this.userId
       const response = await apiModule.put<ApiResponse<ApiChecklist>>(
         `checklists/${encodeURIComponent(id)}/item-order`,
@@ -379,11 +465,12 @@ export const useTravelStore = defineStore('travel', {
       this.error = ''
 
       try {
+        if (typeof indexedDB !== 'undefined') await flushChanges(this.userId)
+        controller.signal.throwIfAborted()
         const data = await fetchTravelData(controller.signal)
         controller.signal.throwIfAborted()
 
-        this.$patch(data)
-        this.loaded = true
+        this.$patch({ ...data, loaded: true, loading: false })
       } catch (error) {
         if (!controller.signal.aborted) {
           this.error = error instanceof Error ? error.message : 'Не удалось загрузить данные.'
@@ -399,6 +486,7 @@ export const useTravelStore = defineStore('travel', {
       }
     },
     clearData() {
+      forgetTravel()
       const request = loadRequests.get(this)
       request?.controller.abort()
 

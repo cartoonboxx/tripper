@@ -1,0 +1,27 @@
+services:
+  database:
+    ports: !reset []
+  api:
+    ports: !reset []
+    environment:
+      NODE_ENV: production
+      TYPEORM_SYNCHRONIZE: 'false'
+      APP_PUBLIC_URL: https://${TRIPPER_DOMAIN:?Set TRIPPER_DOMAIN}
+  front:
+    ports: !reset []
+  https:
+    image: caddy:2-alpine
+    environment:
+      TRIPPER_DOMAIN: ${TRIPPER_DOMAIN:?Set TRIPPER_DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - front
+volumes:
+  caddy_data:
+  caddy_config:

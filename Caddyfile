@@ -1,0 +1,5 @@
+{$TRIPPER_DOMAIN} {
+	encode zstd gzip
+	respond /api/ai/day-analysis 403
+	reverse_proxy front:3000
+}

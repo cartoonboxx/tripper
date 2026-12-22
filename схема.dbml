@@ -1,0 +1,259 @@
+Project Tripper {
+  database_type: 'PostgreSQL'
+  Note: 'Для uuid_generate_v4() требуется расширение uuid-ossp. Условия частичных индексов указаны в примечаниях.'
+}
+
+Table users {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  name varchar(160) [not null]
+  email varchar(254) [not null]
+  password_hash text [not null]
+  avatar_color varchar(7) [not null, default: '#376B59']
+
+  indexes {
+    email [unique, name: 'users_email_unique']
+  }
+
+  checks {
+    `"avatar_color" ~ '^#[0-9A-Fa-f]{6}$'` [name: 'users_avatar_color_format']
+    `"email" = lower(btrim("email"))` [name: 'users_email_normalized']
+  }
+}
+
+Table sessions {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  user_id uuid [not null]
+  token_hash varchar(64) [not null]
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+
+  indexes {
+    token_hash [unique, name: 'UQ_abaa9e068cdd390bc5210f79884']
+    user_id [name: 'sessions_user_idx']
+  }
+}
+
+Table categories {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  owner_id uuid
+  domain varchar(16) [not null]
+  name varchar(80) [not null]
+  normalized_name text [not null, note: 'GENERATED ALWAYS AS (lower(btrim("name"))) STORED']
+  is_active boolean [not null, default: true]
+
+  indexes {
+    (id, domain) [unique, name: 'categories_id_domain_unique']
+    (owner_id, domain, normalized_name) [name: 'categories_owner_unique', note: 'UNIQUE WHERE "owner_id" IS NOT NULL']
+    (domain, normalized_name) [name: 'categories_system_unique', note: 'UNIQUE WHERE "owner_id" IS NULL']
+  }
+
+  checks {
+    `length(btrim("name")) > 0` [name: 'categories_name_not_empty']
+    `"domain" IN ('places', 'expenses')` [name: 'categories_domain']
+  }
+}
+
+Table trips {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  created_by_id uuid [not null]
+  name varchar(160) [not null]
+  country varchar(160) [not null]
+  start_date date [not null]
+  end_date date [not null]
+  archived boolean [not null, default: false]
+  notes text [not null, default: '']
+  photo text [not null, default: '']
+
+  checks {
+    `"end_date" >= "start_date"` [name: 'trips_date_range']
+  }
+}
+
+Table trip_members {
+  trip_id uuid [not null]
+  user_id uuid [not null]
+  role varchar(16) [not null]
+
+  indexes {
+    (trip_id, user_id) [pk]
+    (user_id, trip_id) [name: 'trip_members_user_idx']
+  }
+
+  checks {
+    `"role" IN ('organizer', 'viewer')` [name: 'trip_members_role']
+  }
+}
+
+Table places {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  owner_id uuid [not null]
+  name varchar(160) [not null]
+  category_id uuid
+  category_domain varchar(16) [not null, default: 'places']
+  address varchar(500) [not null, default: '']
+  latitude numeric(9,6)
+  longitude numeric(10,6)
+  description text [not null, default: '']
+  photo text [not null, default: '']
+
+  indexes {
+    (owner_id, category_id) [name: 'places_owner_category_idx']
+  }
+
+  checks {
+    `("latitude" IS NULL) = ("longitude" IS NULL)` [name: 'places_coordinates_pair']
+    `"longitude" BETWEEN -180 AND 180` [name: 'places_longitude_range']
+    `"latitude" BETWEEN -90 AND 90` [name: 'places_latitude_range']
+    `"category_domain" = 'places'` [name: 'places_category_domain']
+  }
+}
+
+Table plan_events {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  trip_id uuid [not null]
+  place_id uuid
+  place_label_snapshot varchar(500)
+  title varchar(160) [not null]
+  start_date date [not null]
+  start_time time [not null]
+  end_date date [not null]
+  end_time time [not null]
+  description text [not null, default: '']
+  photo text [not null, default: '']
+
+  indexes {
+    place_id [name: 'plan_events_place_idx']
+    (trip_id, start_date, start_time, id) [name: 'plan_events_trip_time_idx']
+  }
+
+  checks {
+    `("end_date" + "end_time") > ("start_date" + "start_time")` [name: 'plan_events_time_range']
+  }
+}
+
+Table checklists {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  owner_id uuid [not null]
+  trip_id uuid
+  title varchar(160) [not null]
+
+  indexes {
+    trip_id [name: 'checklists_trip_idx']
+    (owner_id, trip_id) [name: 'checklists_owner_trip_idx']
+  }
+}
+
+Table checklist_items {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  checklist_id uuid [not null]
+  title varchar(160) [not null]
+  checked boolean [not null, default: false]
+  position integer [not null]
+
+  indexes {
+    (checklist_id, position) [unique, name: 'checklist_items_position_unique', note: 'DEFERRABLE INITIALLY DEFERRED']
+  }
+
+  checks {
+    `"position" >= 0` [name: 'checklist_items_position_nonnegative']
+  }
+}
+
+Table expenses {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  trip_id uuid [not null]
+  source_event_id uuid
+  category_id uuid
+  category_domain varchar(16) [not null, default: 'expenses']
+  title varchar(160) [not null]
+  amount numeric(14,2) [not null]
+  currency character(3) [not null, default: 'RUB']
+
+  indexes {
+    (trip_id, category_id) [name: 'expenses_trip_category_idx']
+    (trip_id, source_event_id) [unique, name: 'expenses_trip_source_event_unique']
+  }
+
+  checks {
+    `"currency" = 'RUB'` [name: 'expenses_rub']
+    `"amount" > 0` [name: 'expenses_positive_amount']
+    `"category_domain" = 'expenses'` [name: 'expenses_category_domain']
+  }
+}
+
+Table invitations {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  trip_id uuid [not null]
+  created_by_id uuid [not null]
+  token_hash varchar(64) [not null]
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+  max_uses integer [not null]
+  use_count integer [not null, default: 0]
+
+  indexes {
+    token_hash [unique, name: 'UQ_872ac94a64b3d44fc4b554780cd']
+    trip_id [name: 'invitations_trip_idx']
+  }
+
+  checks {
+    `"use_count" >= 0 AND "use_count" <= "max_uses"` [name: 'invitations_use_count']
+    `"max_uses" > 0` [name: 'invitations_max_uses']
+  }
+}
+
+Table day_cost_estimates {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  trip_id uuid [not null]
+  date date [not null]
+  input_hash varchar(64) [not null]
+  calculation_version varchar(64) [not null]
+  provider_model varchar(160) [not null]
+  currency character(3) [not null, default: 'RUB']
+  calculated_at timestamptz [not null]
+
+  indexes {
+    (trip_id, date) [unique, name: 'day_cost_estimates_trip_date_unique']
+  }
+
+  checks {
+    `"currency" = 'RUB'` [name: 'day_cost_estimates_rub']
+  }
+}
+
+Table event_cost_estimates {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  day_cost_estimate_id uuid [not null]
+  event_id uuid [not null]
+  amount numeric(14,2) [not null]
+
+  indexes {
+    (day_cost_estimate_id, event_id) [unique, name: 'event_cost_estimates_event_unique']
+    event_id [name: 'event_cost_estimates_event_idx']
+  }
+
+  checks {
+    `"amount" >= 0` [name: 'event_cost_estimates_nonnegative']
+  }
+}
+
+Ref: sessions.user_id > users.id [delete: cascade]
+Ref: categories.owner_id > users.id [delete: restrict]
+Ref: trips.created_by_id > users.id [delete: restrict]
+Ref: trip_members.trip_id > trips.id [delete: cascade]
+Ref: trip_members.user_id > users.id [delete: cascade]
+Ref: places.owner_id > users.id [delete: cascade]
+Ref: places.(category_id, category_domain) > categories.(id, domain) [delete: restrict]
+Ref: plan_events.trip_id > trips.id [delete: cascade]
+Ref: plan_events.place_id > places.id [delete: set null]
+Ref: checklists.owner_id > users.id [delete: cascade]
+Ref: checklists.trip_id > trips.id [delete: cascade]
+Ref: checklist_items.checklist_id > checklists.id [delete: cascade]
+Ref: expenses.trip_id > trips.id [delete: cascade]
+Ref: expenses.source_event_id > plan_events.id [delete: set null]
+Ref: expenses.(category_id, category_domain) > categories.(id, domain) [delete: restrict]
+Ref: invitations.trip_id > trips.id [delete: cascade]
+Ref: invitations.created_by_id > users.id [delete: restrict]
+Ref: day_cost_estimates.trip_id > trips.id [delete: cascade]
+Ref: event_cost_estimates.day_cost_estimate_id > day_cost_estimates.id [delete: cascade]
+Ref: event_cost_estimates.event_id > plan_events.id [delete: cascade]

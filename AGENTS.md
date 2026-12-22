@@ -1,5 +1,6 @@
 # Tripper conventions
 
+- Always use the `$graphify` skill for every Tripper task. Start with `graphify query "<task-specific question>"` before searching or editing project files. If the graph is missing or stale, run `graphify update .` from the project root before querying. Verify findings in the relevant files and refresh the graph after code changes.
 - Follow the user's existing code style when writing or refactoring code. Read nearby code first and match its naming, imports, method structure, control flow and formatting. Prefer straightforward methods and explicit `if/else` branches; avoid unnecessary abstractions, nested async functions and complex ternaries. Apply the same style to new files.
 - Write Vue components with `defineComponent` and Options API (`props`, `data`, `computed`, `methods`, `watch`, lifecycle hooks). Do not use `setup` or `<script setup>`.
 - Order Vue single-file component blocks as `<template>`, then `<script>`, then `<style>` if present.

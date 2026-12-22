@@ -1,4 +1,4 @@
-import { createServer } from 'node:http'
+import { createServer, request } from 'node:http'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { resolve, extname, sep } from 'node:path'
@@ -11,6 +11,7 @@ const mime: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -25,6 +26,29 @@ const server = createServer(async (req, res) => {
   try {
     const path = new URL(req.url || '/', 'http://localhost').pathname
     if (path === ANALYSIS_ENDPOINT) return await handleAnalysis(req, res, process.env)
+    if (path.startsWith('/api/v1/') || path.startsWith('/photos/')) {
+      const upstream = new URL(process.env.API_ORIGIN || 'http://127.0.0.1:8000')
+      const proxy = request(
+        upstream,
+        {
+          method: req.method,
+          path: req.url,
+          headers: { ...req.headers, host: upstream.host },
+          timeout: 60000,
+        },
+        (response) => {
+          res.writeHead(response.statusCode || 502, response.headers)
+          response.pipe(res)
+        },
+      )
+      proxy.on('timeout', () => proxy.destroy())
+      proxy.on('error', () => {
+        if (!res.headersSent) res.writeHead(502)
+        res.end()
+      })
+      req.pipe(proxy)
+      return
+    }
     if (path.startsWith('/api/')) {
       res.writeHead(404).end()
       return

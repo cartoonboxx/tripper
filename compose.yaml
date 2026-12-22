@@ -19,12 +19,12 @@ services:
       context: .
       args:
         MAPBOX_ACCESS_TOKEN: ${MAPBOX_ACCESS_TOKEN}
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000/api/v1}
+        VITE_API_BASE_URL: /api/v1
     environment:
       - MAPBOX_ACCESS_TOKEN=${MAPBOX_ACCESS_TOKEN}
       - CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}
       - CLOUDFLARE_AI_API_TOKEN=${CLOUDFLARE_AI_API_TOKEN}
-      - VITE_API_BASE_URL=${VITE_API_BASE_URL}
+      - API_ORIGIN=http://api:8000
     ports:
       - '3000:3000'
     depends_on:

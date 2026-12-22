@@ -5,7 +5,7 @@ import { AppModule, ObserveInstrument } from './app.module.js';
 import { UnprocessableEntityException, ValidationPipe, VersioningType } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import cookieParser from 'cookie-parser';
-import { NextFunction, Request, Response } from 'express';
+import { json, NextFunction, Request, Response, Router } from 'express';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -17,6 +17,8 @@ async function bootstrap() {
     next();
   });
 
+  // Keep Nest's default JSON parser for all other routes.
+  app.use('/api/v1/transfer', Router().post('/', json({ limit: '10mb' })));
   app.useStaticAssets(photosDirectory(), { prefix: '/photos/', dotfiles: 'deny', index: false });
 
   app.useGlobalPipes(

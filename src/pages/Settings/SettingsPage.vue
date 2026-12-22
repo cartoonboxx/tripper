@@ -64,6 +64,7 @@
         </div>
       </form>
     </Card>
+    <AppSettings />
     <Card :class="style.settingsCard">
       <SectionHeader
         header="Смена пароля"
@@ -181,6 +182,48 @@
       </Card>
     </section>
     <Card :class="style.settingsCard">
+      <SectionHeader
+        header="Перенос данных"
+        level="h2"
+        paragraph="В JSON попадут созданные вами поездки с событиями и расходами, личные места, категории и чек-листы. Фотографии сохраняются как ссылки. Профиль и участники не переносятся." />
+      <div :class="sharedStyle.formStack">
+        <div>
+          <Button
+            variant="secondary"
+            :disabled="transferBusy"
+            @click="exportData">
+            Скачать JSON
+          </Button>
+        </div>
+        <p :class="sharedStyle.subtle">
+          Выберите файл Tripper до 10 МБ. Импорт добавит копии в текущий аккаунт. Повторный импорт
+          создаст дубликаты. Категории с одинаковым названием объединятся.
+        </p>
+        <label :class="style.transferFile">
+          Файл JSON
+          <input
+            ref="transferInput"
+            type="file"
+            accept=".json,application/json"
+            :disabled="transferBusy"
+            @change="selectFile" />
+        </label>
+        <p
+          v-if="transferError"
+          :class="sharedStyle.errorText">
+          {{ transferError }}
+        </p>
+        <p v-if="transferMessage">{{ transferMessage }}</p>
+        <div>
+          <Button
+            :disabled="transferBusy || !transferFile"
+            @click="importData">
+            Импортировать JSON
+          </Button>
+        </div>
+      </div>
+    </Card>
+    <Card :class="style.settingsCard">
       <div :class="style.settingsSectionTitle">
         <PhLockKey :size="19" />
         <h3>Управление аккаунтом</h3>
@@ -268,6 +311,8 @@
   </div>
 </template>
 <script lang="ts">
+import { deleteChanges } from '@/stores/offline'
+import AppSettings from './AppSettings.vue'
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import sharedStyle from '@/styles/shared.module.scss'
 import style from './SettingsPage.module.scss'
@@ -277,12 +322,13 @@ import type { Category, CategoryDomain } from '@/types/category.types'
 import { PhCheck, PhLockKey, PhSignOut, PhUser, PhTrash } from '@phosphor-icons/vue'
 import { useTravelStore } from '@/stores/travel'
 import { Card, Input, Button, Avatar, Modal, Badge } from '@/components/ui'
-import apiModule from '@/api/apiModule.ts'
+import apiModule, { type ApiResponse } from '@/api/apiModule.ts'
 import Tooltip from '@/components/ui/Tooltip/TooltipStyle.vue'
 
 export default defineComponent({
   name: 'SettingsPage',
   components: {
+    AppSettings,
     Tooltip,
     SectionHeader,
     PhCheck,
@@ -302,6 +348,10 @@ export default defineComponent({
       sharedStyle,
       style,
       form: { ...useTravelStore().profile },
+      transferBusy: false,
+      transferFile: null as File | null,
+      transferError: '',
+      transferMessage: '',
       profileError: '',
       profileSaving: false,
       logout: false,
@@ -342,6 +392,68 @@ export default defineComponent({
     },
   },
   methods: {
+    selectFile(event: Event) {
+      this.transferMessage = ''
+      this.transferError = ''
+      this.transferFile = (event.target as HTMLInputElement).files?.[0] ?? null
+      if (this.transferFile && this.transferFile.size > 10 * 1024 * 1024) {
+        this.transferError = 'Размер файла превышает 10 МБ.'
+        this.transferFile = null
+      }
+    },
+    async exportData() {
+      this.transferBusy = true
+      this.transferError = ''
+      this.transferMessage = ''
+      try {
+        const response = await apiModule.get<ApiResponse<unknown>>('transfer', { notify: false })
+        const blob = new Blob([JSON.stringify(response.data)], { type: 'application/json' })
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(blob)
+        link.download = `tripper-${new Date().toISOString().slice(0, 10)}.json`
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+        if (blob.size > 10 * 1024 * 1024)
+          this.transferError = 'Файл скачан, но превышает лимит импорта 10 МБ.'
+      } catch {
+        this.transferError = 'Не удалось скачать данные.'
+      } finally {
+        this.transferBusy = false
+      }
+    },
+    async importData() {
+      if (!this.transferFile || this.transferBusy) return
+      this.transferBusy = true
+      this.transferError = ''
+      this.transferMessage = ''
+      const id = this.store.userId
+      try {
+        const data = JSON.parse(await this.transferFile.text())
+        if (data?.format !== 'tripper' || data.version !== 1) {
+          this.transferError = 'Выберите файл Tripper поддерживаемой версии.'
+          return
+        }
+        const response = await apiModule.post<
+          ApiResponse<{ trips: number; places: number; checklists: number }>
+        >('transfer', data, { notify: false, timeout: 120000 })
+        if (this.store.userId !== id) return
+        this.transferFile = null
+        const input = this.$refs.transferInput as HTMLInputElement
+        if (input) input.value = ''
+        const counts = response.data
+        this.transferMessage = `Импорт завершён. Поездок — ${counts.trips}, мест — ${counts.places}, чек-листов — ${counts.checklists}.`
+        await this.store.loadData({ ...this.store.profile, id }, true)
+      } catch (error) {
+        if (this.transferMessage) this.transferError = 'Обновите страницу, чтобы увидеть изменения.'
+        else if (error instanceof SyntaxError)
+          this.transferError = 'Некорректный JSON. Проверьте файл.'
+        else
+          this.transferError =
+            'Не удалось подтвердить импорт. Проверьте файл и данные аккаунта перед повторной попыткой.'
+      } finally {
+        this.transferBusy = false
+      }
+    },
     openAccountDeletion() {
       this.deletionPassword = ''
       this.deletionError = ''
@@ -367,6 +479,7 @@ export default defineComponent({
           { notify: false },
         )
         apiModule.resetCsrf()
+        deleteChanges(this.store.userId)
         this.store.clearData()
         this.accountDeletionOpen = false
         this.deletionPassword = ''

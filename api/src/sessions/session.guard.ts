@@ -25,6 +25,8 @@ export class SessionGuard implements CanActivate {
       select: { id: true, userId: true, tokenHash: true },
     });
     if (!session) throw this.unauthorized();
+    const expectedUser = request.headers?.['x-tripper-user'];
+    if (expectedUser && expectedUser !== session.userId) throw this.unauthorized();
 
     request.user = { id: session.userId };
     request.session = { id: session.id, tokenHash: session.tokenHash };

@@ -1,3 +1,5 @@
+import { installOffline } from '@/stores/offline'
+import { useTravelStore } from '@/stores/travel'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 
@@ -11,6 +13,7 @@ const app = createApp(App)
 const pinia = createPinia()
 app.use(pinia)
 app.use(installStores, pinia)
+installOffline(useTravelStore(pinia))
 app.use(router)
 app.component('AppLink', AppLink)
 

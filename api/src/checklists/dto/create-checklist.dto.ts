@@ -15,6 +15,10 @@ import {
 } from 'class-validator';
 
 export class ChecklistTitleDto {
+  @IsOptional()
+  @IsUUID('4')
+  clientId?: string;
+
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(1)

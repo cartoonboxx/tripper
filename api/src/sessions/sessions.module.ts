@@ -1,3 +1,5 @@
+import { PushController } from './push.controller.js';
+import { PushService } from './push.service.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SessionsEntity } from './entities/session.entity.js';
 import { forwardRef, Module } from '@nestjs/common';
@@ -11,7 +13,7 @@ import { ChecklistsModule } from '../checklists/checklists.module.js';
 @Module({
   imports: [TypeOrmModule.forFeature([SessionsEntity]), forwardRef(() => ChecklistsModule)],
   exports: [CsrfService, CsrfGuard, SessionGuard],
-  controllers: [SessionsController],
-  providers: [SessionsService, CsrfService, CsrfGuard, SessionGuard],
+  controllers: [SessionsController, PushController],
+  providers: [PushService, SessionsService, CsrfService, CsrfGuard, SessionGuard],
 })
 export class SessionsModule {}
