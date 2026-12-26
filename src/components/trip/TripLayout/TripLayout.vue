@@ -2,7 +2,7 @@
   <div
     v-if="trip"
     :class="style.tripLayout">
-    <div :class="style.tripBackRow">
+    <div :class="[style.tripBackRow, canEdit && style.editable]">
       <AppLink
         to="/dashboard/trips"
         :class="sharedStyle.backLink">
@@ -30,8 +30,6 @@
       <div :class="style.tripHeroContent">
         <span :class="style.heroEyebrow">
           {{ trip.country }}
-          <span>•</span>
-          ВАШЕ ПУТЕШЕСТВИЕ
         </span>
         <h1>{{ trip.name }}</h1>
         <div :class="style.heroMeta">
@@ -54,6 +52,15 @@
               : 'Предстоящая поездка'
         }}
       </Badge>
+      <Button
+        v-if="canEdit"
+        :class="style.heroEdit"
+        variant="secondary"
+        icon-only
+        @click="openEdit">
+        <PhPencilSimple :size="20" />
+        <span>Редактировать поездку</span>
+      </Button>
       <div :class="style.heroMembers">
         <Avatar
           v-for="member in store.members(trip.id)"

@@ -82,7 +82,7 @@
 
   @media (max-width: 700px) {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-rows: minmax(0, 1fr) auto auto auto;
     height: 100%;
     padding-top: 0;
     background: var(--background);
@@ -91,21 +91,15 @@
       position: absolute;
       z-index: 2;
       top: calc(var(--space-3) + var(--safe-top));
-      inset-inline: var(--space-3);
-      align-items: center;
-      flex-wrap: nowrap;
-      padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-4);
-      background: var(--surface);
-      box-shadow: var(--shadow);
+      right: var(--space-3);
+      padding: 0;
 
-      p {
-        display: none;
-      }
-
-      h2 {
-        font-size: var(--text-base);
+      > :first-child {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
       }
     }
   }
@@ -150,27 +144,74 @@
   @media (max-width: 700px) {
     position: relative;
     z-index: 2;
-    grid-row: 2;
     gap: var(--space-3);
-    max-height: 45dvh;
-    padding: var(--space-6) var(--space-4) var(--space-4);
+    max-height: calc(45dvh - var(--space-8));
+    padding: 0 var(--space-4) var(--space-4);
     margin: 0;
-    border-radius: var(--radius-5) var(--radius-5) 0 0;
     background: var(--surface);
-    box-shadow: 0 -4px 20px #2029250a;
     overscroll-behavior: contain;
+  }
+}
 
-    &::before {
-      content: '';
-      position: absolute;
-      top: var(--space-2);
-      left: 50%;
-      width: var(--space-8);
-      height: var(--space-1);
-      transform: translateX(-50%);
-      border-radius: var(--radius-pill);
-      background: var(--border);
+.sheetRow {
+  display: contents;
+
+  @media (max-width: 700px) {
+    display: grid;
+    z-index: 1;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: start;
+    overflow: hidden;
+    transition: grid-template-rows var(--motion-modal-enter) var(--ease-sheet);
+
+    &.collapsed {
+      grid-template-rows: minmax(0, 0fr);
+      visibility: hidden;
+      transition:
+        grid-template-rows var(--motion-modal-leave) var(--ease-sheet),
+        visibility 0s var(--motion-modal-leave);
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      &,
+      &.collapsed {
+        transition: none;
+      }
+    }
+  }
+}
+
+.handle {
+  grid-row: 2;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  height: var(--space-8);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-5) var(--radius-5) 0 0;
+  background: var(--surface);
+  box-shadow: 0 -4px 20px #2029250a;
+  touch-action: none;
+  cursor: pointer;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      height var(--motion-modal-leave) var(--ease-sheet),
+      padding var(--motion-modal-leave) var(--ease-sheet);
+  }
+
+  &.collapsed {
+    height: calc(var(--space-11) + var(--safe-bottom));
+    padding-bottom: var(--safe-bottom);
+  }
+
+  &::before {
+    content: '';
+    width: var(--space-10);
+    height: var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--muted);
   }
 }
 
@@ -306,6 +347,8 @@
 
   @media (max-width: 700px) {
     grid-row: 1;
+    container-type: size;
+    overflow: visible;
     min-height: 0;
     height: auto;
   }
@@ -321,6 +364,17 @@
   inset: 0;
   overflow: hidden;
   touch-action: none;
+
+  @media (max-width: 700px) {
+    bottom: auto;
+    height: 100dvh;
+
+    // Keep attribution above the sheet without resizing the map canvas.
+    :global(.mapboxgl-ctrl-bottom-left),
+    :global(.mapboxgl-ctrl-bottom-right) {
+      bottom: calc(100% - 100cqh);
+    }
+  }
 }
 
 .hint {
@@ -477,7 +531,6 @@
 
   @media (max-width: 700px) {
     z-index: 2;
-    grid-row: 3;
     background: var(--surface);
     padding: var(--space-3) var(--space-4) calc(var(--space-4) + var(--safe-bottom));
   }

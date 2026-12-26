@@ -330,7 +330,6 @@
 
 .isMovable {
   cursor: grab;
-  touch-action: pan-x;
   user-select: none;
 
   .eventDetailsButton {

@@ -24,94 +24,111 @@
               {{ fullscreen ? 'Свернуть' : 'На весь экран' }}
             </Button>
             <Button
-              variant="ghost"
+              :variant="mobile ? 'secondary' : 'ghost'"
               size="md"
               iconOnly
               @click="$emit('close')">
               <PhX :size="18" />
+              <span :class="style.controlLabel">Закрыть карту</span>
             </Button>
           </template>
         </SectionHeader>
         <div :class="style.workspace">
-          <aside :class="style.sidebar">
-            <div :class="style.searchPanel">
-              <form
-                ref="search"
-                :class="style.search"
-                @submit.prevent="searchPlaces">
-                <Input
-                  v-model="query"
-                  label="Поиск адреса"
-                  placeholder="Город, улица, дом"
-                  autocomplete="off"
-                  :enterkeyhint="mobile ? 'search' : undefined"
-                  @blur="searchOnBlur">
-                  <template #prefix><PhMagnifyingGlass :size="18" /></template>
-                </Input>
-                <Button
-                  v-if="!mobile"
-                  type="submit"
-                  :disabled="!mapReady || searching || !query.trim()">
-                  {{ searching ? 'Ищем…' : 'Найти' }}
-                </Button>
-              </form>
-              <p
-                v-if="mobile && searching"
-                :class="style.help">
-                Ищем…
-              </p>
-              <p
-                v-if="searchError"
-                :class="style.error">
-                {{ searchError }}
-              </p>
-              <ul
-                v-if="results.length"
-                :class="style.results">
-                <li
-                  v-for="(result, index) in results"
-                  :key="index">
-                  <button
-                    type="button"
-                    @click="chooseResult(result)">
-                    <PhMapPin :size="20" />
-                    <span>
-                      <strong>{{ result.address || result.name || 'Место на карте' }}</strong>
-                      <small>{{ result.locality }}</small>
-                    </span>
-                  </button>
-                </li>
-              </ul>
-            </div>
-            <div :class="style.addressCard">
-              <div :class="style.addressHeading">
-                <PhMapPin :size="20" />
-                <span>{{ resolving ? 'Определяем адрес…' : 'Выбранное место' }}</span>
-              </div>
-              <Input
-                :class="style.addressInput"
-                v-model="selectedAddress"
-                label="Улица и дом"
-                :disabled="resolving"
-                placeholder="Выберите дом на карте" />
-              <p
-                v-if="locality"
-                :class="style.locality">
-                {{ locality }}
-              </p>
-              <p
-                v-if="addressError"
-                :class="style.help">
-                {{ addressError }}
-              </p>
-              <p
-                v-else
-                :class="[style.help, style.addressHelp]">
-                Этот адрес будет сохранён в карточке места. При необходимости его можно исправить.
-              </p>
-            </div>
-          </aside>
+          <button
+            v-if="mobile"
+            type="button"
+            :class="[style.handle, collapsed && style.collapsed]"
+            @touchstart="handleStart = $event.touches[0]!.clientY"
+            @touchend="swipeHandle"
+            @click="collapsed = !collapsed">
+            <span :class="style.controlLabel">
+              {{ collapsed ? 'Развернуть панель адреса' : 'Свернуть панель адреса' }}
+            </span>
+          </button>
           <div
+            :class="[style.sheetRow, collapsed && style.collapsed]"
+            :inert="collapsed">
+            <aside :class="style.sidebar">
+              <div :class="style.searchPanel">
+                <form
+                  ref="search"
+                  :class="style.search"
+                  @submit.prevent="searchPlaces">
+                  <Input
+                    v-model="query"
+                    label="Поиск адреса"
+                    placeholder="Город, улица, дом"
+                    autocomplete="off"
+                    :enterkeyhint="mobile ? 'search' : undefined"
+                    @blur="searchOnBlur">
+                    <template #prefix><PhMagnifyingGlass :size="18" /></template>
+                  </Input>
+                  <Button
+                    v-if="!mobile"
+                    type="submit"
+                    :disabled="!mapReady || searching || !query.trim()">
+                    {{ searching ? 'Ищем…' : 'Найти' }}
+                  </Button>
+                </form>
+                <p
+                  v-if="mobile && searching"
+                  :class="style.help">
+                  Ищем…
+                </p>
+                <p
+                  v-if="searchError"
+                  :class="style.error">
+                  {{ searchError }}
+                </p>
+                <ul
+                  v-if="results.length"
+                  :class="style.results">
+                  <li
+                    v-for="(result, index) in results"
+                    :key="index">
+                    <button
+                      type="button"
+                      @click="chooseResult(result)">
+                      <PhMapPin :size="20" />
+                      <span>
+                        <strong>{{ result.address || result.name || 'Место на карте' }}</strong>
+                        <small>{{ result.locality }}</small>
+                      </span>
+                    </button>
+                  </li>
+                </ul>
+              </div>
+              <div :class="style.addressCard">
+                <div :class="style.addressHeading">
+                  <PhMapPin :size="20" />
+                  <span>{{ resolving ? 'Определяем адрес…' : 'Выбранное место' }}</span>
+                </div>
+                <Input
+                  :class="style.addressInput"
+                  v-model="selectedAddress"
+                  label="Улица и дом"
+                  :disabled="resolving"
+                  placeholder="Выберите дом на карте" />
+                <p
+                  v-if="locality"
+                  :class="style.locality">
+                  {{ locality }}
+                </p>
+                <p
+                  v-if="addressError"
+                  :class="style.help">
+                  {{ addressError }}
+                </p>
+                <p
+                  v-else
+                  :class="[style.help, style.addressHelp]">
+                  Этот адрес будет сохранён в карточке места. При необходимости его можно исправить.
+                </p>
+              </div>
+            </aside>
+          </div>
+          <div
+            ref="viewport"
             :class="style.viewport"
             @pointerdown.stop="cancelLocation"
             @touchstart.stop="cancelLocation"
@@ -169,25 +186,29 @@
             </div>
           </div>
         </div>
-        <footer :class="style.footer">
-          <p
-            v-if="hasPoint"
-            :class="style.coordinates">
-            Выбранная точка: {{ latitude.toFixed(6) }}, {{ longitude.toFixed(6) }}
-          </p>
-          <div :class="style.actions">
-            <Button
-              variant="secondary"
-              @click="$emit('close')">
-              Отмена
-            </Button>
-            <Button
-              :disabled="!mapReady || !hasPoint || resolving || searching || draggingPoint"
-              @click="confirmSelection">
-              Сохранить адрес
-            </Button>
-          </div>
-        </footer>
+        <div
+          :class="[style.sheetRow, collapsed && style.collapsed]"
+          :inert="collapsed">
+          <footer :class="style.footer">
+            <p
+              v-if="hasPoint"
+              :class="style.coordinates">
+              Выбранная точка: {{ latitude.toFixed(6) }}, {{ longitude.toFixed(6) }}
+            </p>
+            <div :class="style.actions">
+              <Button
+                variant="secondary"
+                @click="$emit('close')">
+                Отмена
+              </Button>
+              <Button
+                :disabled="!mapReady || !hasPoint || resolving || searching || draggingPoint"
+                @click="confirmSelection">
+                Сохранить адрес
+              </Button>
+            </div>
+          </footer>
+        </div>
       </div>
     </dialog>
   </Teleport>
@@ -245,6 +266,8 @@ export default defineComponent({
     return {
       style,
       fullscreen: false,
+      collapsed: false,
+      handleStart: 0,
       mobile: window.matchMedia('(max-width: 700px)').matches,
       mobileViewport: null as MediaQueryList | null,
       overlay: null as OverlayController | null,
@@ -326,7 +349,14 @@ export default defineComponent({
     },
   },
   methods: {
+    swipeHandle(event: TouchEvent) {
+      const distance = event.changedTouches[0]!.clientY - this.handleStart
+      if (Math.abs(distance) < 16) return
+      event.preventDefault()
+      this.collapsed = distance > 0
+    },
     updateMobileViewport() {
+      this.collapsed = false
       this.mobile = this.mobileViewport?.matches ?? false
       if (this.mobile && this.selectedAddress) this.query = this.selectedAddress
       this.updateMapLayout()
@@ -422,8 +452,13 @@ export default defineComponent({
             header.getBoundingClientRect().bottom - host.getBoundingClientRect().top + gap,
           )
         : 0
-      if (this.map.getPadding().top !== top)
-        this.map.setPadding({ top, bottom: 0, left: 0, right: 0 })
+      const viewport = this.$refs.viewport as HTMLElement
+      const bottom = mobile
+        ? Math.min(host.clientHeight / 2, host.clientHeight - viewport.clientHeight)
+        : 0
+      const padding = this.map.getPadding()
+      if (padding.top !== top || padding.bottom !== bottom)
+        this.map.setPadding({ top, bottom, left: 0, right: 0 })
       if (mobile && this.hasPoint) this.map.setCenter([this.longitude, this.latitude])
     },
     showMarker() {

@@ -16,17 +16,15 @@
           :color="form.avatarColor" />
         <div>
           <strong>{{ store.profile.name || 'Профиль' }}</strong>
-          <div :class="style.avatarColorField">
-            <label for="profile-avatar-color">Цвет аватара</label>
-            <div :class="style.avatarColorControl">
-              <input
-                id="profile-avatar-color"
-                v-model="form.avatarColor"
-                type="color"
-                :disabled="profileSaving" />
-              <span>{{ form.avatarColor.toUpperCase() }}</span>
-            </div>
-          </div>
+          <button
+            type="button"
+            :class="style.avatarColorControl"
+            :disabled="profileSaving"
+            @click="openPalette">
+            <span :style="{ backgroundColor: form.avatarColor }" />
+            Цвет аватара
+            <PhCaretDown :size="14" />
+          </button>
         </div>
       </div>
       <form
@@ -254,6 +252,39 @@
       </Button>
     </Card>
     <Modal
+      :open="paletteOpen"
+      title="Цвет аватара"
+      @close="paletteOpen = false">
+      <div :class="style.palette">
+        <label
+          v-for="color in avatarColors"
+          :key="color.value">
+          <input
+            type="radio"
+            name="avatar-color"
+            v-model="draftColor"
+            :value="color.value" />
+          <span :style="{ backgroundColor: color.value }">{{ color.name }}</span>
+        </label>
+      </div>
+      <label :class="style.customColor">
+        <input
+          type="color"
+          v-model="draftColor" />
+        <span :style="{ backgroundColor: draftColor }" />
+        Свой цвет
+        <strong>{{ draftColor.toUpperCase() }}</strong>
+      </label>
+      <div :class="style.paletteActions">
+        <Button
+          variant="secondary"
+          @click="paletteOpen = false">
+          Отмена
+        </Button>
+        <Button @click="applyColor">Применить</Button>
+      </div>
+    </Modal>
+    <Modal
       :open="accountDeletionOpen"
       title="Удалить аккаунт?"
       @close="closeAccountDeletion">
@@ -319,7 +350,7 @@ import style from './SettingsPage.module.scss'
 import { defineComponent } from 'vue'
 import { categoryDomains, defaultCategories } from '@/data/categories.data'
 import type { Category, CategoryDomain } from '@/types/category.types'
-import { PhCheck, PhLockKey, PhSignOut, PhUser, PhTrash } from '@phosphor-icons/vue'
+import { PhCaretDown, PhCheck, PhLockKey, PhSignOut, PhUser, PhTrash } from '@phosphor-icons/vue'
 import { useTravelStore } from '@/stores/travel'
 import { Card, Input, Button, Avatar, Modal, Badge } from '@/components/ui'
 import apiModule, { type ApiResponse } from '@/api/apiModule.ts'
@@ -331,6 +362,7 @@ export default defineComponent({
     AppSettings,
     Tooltip,
     SectionHeader,
+    PhCaretDown,
     PhCheck,
     PhLockKey,
     PhSignOut,
@@ -354,6 +386,20 @@ export default defineComponent({
       transferMessage: '',
       profileError: '',
       profileSaving: false,
+      paletteOpen: false,
+      draftColor: '',
+      avatarColors: [
+        { name: 'Сиреневый', value: '#c19bea' },
+        { name: 'Лавандовый', value: '#a29af5' },
+        { name: 'Голубой', value: '#87bef5' },
+        { name: 'Бирюзовый', value: '#70d7de' },
+        { name: 'Зелёный', value: '#8cd3a2' },
+        { name: 'Жёлтый', value: '#f9e679' },
+        { name: 'Оранжевый', value: '#ffb766' },
+        { name: 'Розовый', value: '#f58fb8' },
+        { name: 'Коралловый', value: '#ff9589' },
+        { name: 'Песочный', value: '#e9dfcf' },
+      ],
       logout: false,
       accountDeletionOpen: false,
       accountDeleting: false,
@@ -392,6 +438,14 @@ export default defineComponent({
     },
   },
   methods: {
+    openPalette() {
+      this.draftColor = this.form.avatarColor.toLowerCase()
+      this.paletteOpen = true
+    },
+    applyColor() {
+      this.form.avatarColor = this.draftColor
+      this.paletteOpen = false
+    },
     selectFile(event: Event) {
       this.transferMessage = ''
       this.transferError = ''

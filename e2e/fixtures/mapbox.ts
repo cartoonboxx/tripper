@@ -1,3 +1,4 @@
+import { mockDashboardApi } from './dashboard-api'
 import { expect, type Page } from '@playwright/test'
 
 export const geocodingEndpoint = 'https://api.mapbox.com/search/geocode/v6/**'
@@ -82,8 +83,9 @@ export function addressMapButton(page: Page) {
 }
 
 export async function openPicker(page: Page) {
-  await page.goto('/places')
-  await page.getByRole('button', { name: 'Добавить место', exact: true }).click()
+  await mockDashboardApi(page)
+  await page.goto('/dashboard/places')
+  await page.getByRole('button', { name: 'Добавить место', exact: true }).first().click()
   await page.getByLabel(/^Название/).fill('Место на карте')
   await addressMapButton(page).click()
   await expect(picker(page).locator('.mapboxgl-canvas')).toBeVisible({

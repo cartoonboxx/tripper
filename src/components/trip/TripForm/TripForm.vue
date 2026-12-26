@@ -69,7 +69,7 @@
           <component
             :is="trip ? PhCheck : PhPlus"
             :size="16" />
-          {{ trip ? 'Сохранить' : 'Создать поездку' }}
+          {{ trip ? 'Сохранить' : 'Создать' }}
         </Button>
       </div>
     </form>

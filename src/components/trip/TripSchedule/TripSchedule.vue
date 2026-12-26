@@ -73,6 +73,7 @@
                 draggedEventId === event.id && style.isDragging,
               ]"
               :style="draggedEventId === event.id ? draggedCardStyle : undefined"
+              @touchmove="preventDragScroll"
               @pointerdown="holdEvent($event, event.id)"
               @dragstart.prevent
               @click.capture="suppressDragClick">
@@ -456,6 +457,9 @@ export default defineComponent({
       this.draggedEventId = this.heldEventId
       this.suppressClickUntil = Date.now() + 500
       window.getSelection()?.removeAllRanges()
+    },
+    preventDragScroll(event: TouchEvent) {
+      if (this.draggedEventId && event.cancelable) event.preventDefault()
     },
     moveDrag(event: PointerEvent) {
       if (event.pointerId !== this.pointerId) return

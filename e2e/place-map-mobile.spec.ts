@@ -15,9 +15,15 @@ for (const viewport of [
     const bounds = (await canvas.boundingBox())!
     expect(bounds.y).toBe(0)
     expect(bounds.width).toBe(viewport.width)
-    expect(bounds.height).toBeGreaterThan(viewport.height * 0.6)
+    expect(bounds.height).toBe(viewport.height)
+    const handle = (await dialog
+      .getByRole('button', { name: 'Свернуть панель адреса' })
+      .boundingBox())!
+    expect(handle.y).toBeGreaterThan(viewport.height * 0.6)
+    const logo = (await dialog.locator('.mapboxgl-ctrl-logo').boundingBox())!
+    expect(logo.y + logo.height).toBeLessThanOrEqual(handle.y)
     const address = dialog.getByLabel('Поиск адреса')
-    expect((await address.boundingBox())!.y).toBeGreaterThan(bounds.height - 16)
+    expect((await address.boundingBox())!.y).toBeGreaterThan(handle.y)
     await expect(dialog.getByLabel('Улица и дом')).toBeHidden()
     await expect(dialog.getByRole('textbox')).toHaveCount(1)
     await expect(dialog.getByRole('button', { name: 'Найти', exact: true })).toHaveCount(0)
@@ -26,7 +32,7 @@ for (const viewport of [
     await expect(
       dialog.getByRole('button', { name: 'Сохранить адрес', exact: true }),
     ).toBeInViewport()
-    await canvas.click({ position: { x: bounds.width / 2, y: bounds.height * 0.5 } })
+    await canvas.click({ position: { x: bounds.width / 2, y: handle.y * 0.5 } })
     await expect(address).toHaveValue('Тверская улица, 7')
     await expect
       .poll(async () => {
