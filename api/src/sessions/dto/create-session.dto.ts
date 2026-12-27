@@ -1,8 +1,6 @@
 import { Equals, IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 
-export class CreateSessionDto {}
-
 export class RegistrationDto {
   @IsString()
   @MinLength(1)

@@ -12,7 +12,3 @@ export interface InputProps {
   max?: string | number
   autocomplete?: string
 }
-
-export interface InputEmits {
-  'update:modelValue': [value: string]
-}

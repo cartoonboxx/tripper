@@ -1,4 +1,5 @@
 import { DataSource, QueryFailedError } from 'typeorm';
+import { GetCategoriesQueryDto } from './dto/get-categories-query.dto.js';
 import { CategoriesService } from './categories.service.js';
 import { CategoriesEntity } from './entities/category.entity.js';
 
@@ -32,7 +33,7 @@ function fixture() {
 describe('CategoriesService', () => {
   it('ensures system defaults exist before listing and ignores existing rows', async () => {
     const { service, repo, insert } = fixture();
-    await service.findAll('owner', {});
+    await service.findAll('owner', new GetCategoriesQueryDto());
     expect(insert.values).toHaveBeenCalledWith(
       expect.arrayContaining([
         { ownerId: null, domain: 'expenses', name: 'Проживание', isActive: true },
@@ -45,7 +46,7 @@ describe('CategoriesService', () => {
     expect(insert.execute.mock.invocationCallOrder[0]).toBeLessThan(
       repo.find.mock.invocationCallOrder[0],
     );
-    await service.findAll('owner', {});
+    await service.findAll('owner', new GetCategoriesQueryDto());
     expect(insert.orIgnore).toHaveBeenCalledTimes(2);
   });
   it('creates an active category owned by the session user', async () => {

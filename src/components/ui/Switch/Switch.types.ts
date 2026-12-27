@@ -3,7 +3,3 @@ export interface SwitchProps {
   label?: string
   disabled?: boolean
 }
-
-export interface SwitchEmits {
-  'update:modelValue': [value: boolean]
-}

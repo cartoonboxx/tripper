@@ -63,15 +63,18 @@
             v-model:open="userPopup"
             placement="bottom-end">
             <template #target>
-              <div :class="style.profileButton">
+              <button
+                type="button"
+                :class="[style.profileButton, userPopup && style.isOpen]">
                 <Avatar
+                  :class="style.profileAvatar"
                   :name="store.profile.name || 'Профиль'"
                   :color="store.profile.avatarColor" />
                 <span :class="style.profileName">{{ store.profile.name || 'Профиль' }}</span>
                 <PhCaretDown
                   :size="16"
                   :class="[style.profileCaret, userPopup && style.isOpen]" />
-              </div>
+              </button>
             </template>
             <template #default="{ close }">
               <Button

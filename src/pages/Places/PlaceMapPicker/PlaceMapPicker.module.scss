@@ -87,6 +87,12 @@
     padding-top: 0;
     background: var(--background);
 
+    &.dragging .sheetRow {
+      grid-template-rows: minmax(0, var(--sheet-progress));
+      visibility: visible;
+      transition: none;
+    }
+
     > header {
       position: absolute;
       z-index: 2;
@@ -102,6 +108,20 @@
         clip-path: inset(50%);
       }
     }
+  }
+}
+
+.closeButton {
+  @media (max-width: 700px) {
+    background: var(--pressed-background, var(--surface));
+    color: var(--pressed-color, var(--text));
+    transition-property: scale, opacity;
+  }
+
+  &:active:not(:disabled) {
+    background: var(--primary);
+    color: white;
+    transition-duration: 0s;
   }
 }
 
@@ -187,13 +207,11 @@
   display: grid;
   place-items: center;
   height: var(--space-8);
-  padding: 0;
-  border: 0;
   border-radius: var(--radius-5) var(--radius-5) 0 0;
   background: var(--surface);
   box-shadow: 0 -4px 20px #2029250a;
   touch-action: none;
-  cursor: pointer;
+  cursor: grab;
 
   @media (prefers-reduced-motion: no-preference) {
     transition:

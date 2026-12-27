@@ -64,18 +64,13 @@ export async function editableEvent(
   tripId: string,
   eventId: string,
 ) {
-  const trip = await manager.findOne(TripsEntity, {
-    where: { id: tripId },
-    lock: { mode: 'pessimistic_write' },
-  });
-  const member = await manager.findOne(TripMembersEntity, {
-    where: { tripId, userId },
-    lock: { mode: 'pessimistic_write' },
-  });
-  if (!trip || !member) throw new NotFoundException('Поездка не найдена');
-  if (member.role !== 'organizer') {
-    throw new ForbiddenException('Изменять события может только организатор');
-  }
+  const { trip } = await tripAccess(
+    manager,
+    userId,
+    tripId,
+    true,
+    'Изменять события может только организатор',
+  );
   const event = await manager.findOne(PlanEventsEntity, {
     where: { id: eventId, tripId },
     lock: { mode: 'pessimistic_write' },
@@ -167,13 +162,14 @@ export async function tripAccess(
   userId: string,
   tripId: string,
   write = false,
+  forbiddenMessage = 'Действие доступно только организатору',
 ) {
   const lock = write ? { mode: 'pessimistic_write' as const } : undefined;
   const trip = await manager.findOne(TripsEntity, { where: { id: tripId }, lock });
   const member = await manager.findOne(TripMembersEntity, { where: { tripId, userId }, lock });
   if (!trip || !member) throw new NotFoundException('Поездка не найдена');
   if (write && member.role !== 'organizer') {
-    throw new ForbiddenException('Действие доступно только организатору');
+    throw new ForbiddenException(forbiddenMessage);
   }
   return { trip, member };
 }

@@ -8,7 +8,3 @@ export interface SelectProps {
   disabled?: boolean
   required?: boolean
 }
-
-export interface SelectEmits {
-  'update:modelValue': [value: SelectValue]
-}

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { mockDashboardApi } from './fixtures/dashboard-api'
 
 test('all main routes render without runtime errors', async ({ page }) => {
   const errors: string[] = []
@@ -257,6 +258,7 @@ test('UI-kit shows every control and its interactive states without aria attribu
 })
 
 test('mobile input focus, soft presses and sheet gestures', async ({ page }) => {
+  await mockDashboardApi(page)
   await page.setViewportSize({ width: 375, height: 667 })
   await page.goto('/ui-kit')
   const input = page.getByLabel('Название поездки', { exact: true })

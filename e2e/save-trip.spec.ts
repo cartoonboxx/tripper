@@ -61,11 +61,11 @@ test('creates and edits a trip through the API, preserving the form on failure',
   await dialog.getByLabel(/^Начало поездки/).fill('01.01.2099')
   await dialog.getByLabel(/^Конец поездки/).fill('03.01.2099')
   await dialog.getByLabel('Заметки о поездке').fill('Посетить музей')
-  await dialog.getByRole('button', { name: 'Создать поездку', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Создать', exact: true }).click()
   await expect(dialog.getByText('Не удалось сохранить поездку', { exact: true })).toBeVisible()
   await expect(dialog.getByLabel(/^Название поездки/)).toHaveValue('Рим')
   fail = false
-  await dialog.getByRole('button', { name: 'Создать поездку', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Создать', exact: true }).click()
   await expect(page).toHaveURL(/\/dashboard\/trips\/trip\/plan$/)
   await page.goto('/dashboard/trips/trip/edit')
   await expect(dialog.getByLabel(/^Название поездки/)).toHaveValue('Рим')

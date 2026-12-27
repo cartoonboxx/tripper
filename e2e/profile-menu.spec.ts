@@ -1,4 +1,28 @@
 import { expect, test } from '@playwright/test'
+import { mockDashboardApi } from './fixtures/dashboard-api'
+
+test('mobile profile button responds to touch and shows the open menu state', async ({ page }) => {
+  await mockDashboardApi(page)
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/dashboard')
+  const profile = page.locator('header').getByRole('button').filter({ hasText: 'Анна' })
+  const avatar = profile.locator('span').first()
+  const background = await profile.evaluate((element) => getComputedStyle(element).backgroundColor)
+  await profile.dispatchEvent('pointerdown', { pointerType: 'touch' })
+  await expect(avatar).toHaveCSS('scale', '0.88')
+  await expect(profile).toHaveCSS('background-color', background)
+  await profile.dispatchEvent('pointerup', { pointerType: 'touch' })
+  await profile.press('Enter')
+  const link = page.getByRole('link', { name: 'Открыть профиль' })
+  await expect(link).toBeVisible()
+  await expect(profile).toHaveCSS('box-shadow', 'none')
+  await expect(avatar).toHaveCSS('scale', '0.94')
+  await expect(avatar).toHaveCSS('box-shadow', /inset/)
+  await page.keyboard.press('Escape')
+  await expect(link).toBeHidden()
+  await expect(avatar).toHaveCSS('scale', '1')
+  await expect(profile).toHaveCSS('background-color', background)
+})
 
 for (const width of [1440, 375, 320]) {
   test(`profile menu navigation and sign out at ${width}px`, async ({ page }) => {

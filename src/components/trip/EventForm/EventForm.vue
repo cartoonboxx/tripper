@@ -63,14 +63,12 @@
         label="Описание"
         placeholder="Билеты, заметки, важные детали…" />
       <PhotoUpload
+        allow-paste
         :disabled="saving"
-        @upload="uploadPhoto"
-        @remove="removePhoto"
+        v-model:image="form.image"
+        @loading="imageLoading = $event"
         label="Фото события"
-        preview-alt="Фото события"
-        :image="form.image"
-        :loading="imageLoading"
-        :error="imageError" />
+        preview-alt="Фото события" />
       <p
         v-if="selectedPlace?.image && !form.image"
         :class="sharedStyle.formHelp">
@@ -102,7 +100,6 @@ import sharedStyle from '@/styles/shared.module.scss'
 import { defineComponent } from 'vue'
 import { Modal, Input, Select, Button } from '@/components/ui'
 import { useTravelStore } from '@/stores/travel.ts'
-import { uploadPhoto } from '@/api/media'
 import PhotoUpload from '@/components/PhotoUpload/PhotoUpload.vue'
 import { componentProps } from './EventForm.props.ts'
 
@@ -115,9 +112,7 @@ export default defineComponent({
     return {
       sharedStyle,
       selectedPlaceId: '',
-      imageError: '',
       imageLoading: false,
-      photoRequest: 0,
       error: '',
       saving: false,
       form: {
@@ -166,42 +161,9 @@ export default defineComponent({
       return this.store.places.find((place) => place.id === this.selectedPlaceId)
     },
   },
-  beforeUnmount() {
-    this.photoRequest += 1
-  },
   methods: {
-    async uploadPhoto(event: Event) {
-      if (this.saving || this.imageLoading) return
-      const input = event.target as HTMLInputElement
-      const file = input.files?.[0]
-      input.value = ''
-      if (!file) return
-      const request = ++this.photoRequest
-      const userId = this.$travelStore.userId
-      this.imageLoading = true
-      this.imageError = ''
-      try {
-        const photo = await uploadPhoto(file)
-        if (request === this.photoRequest && userId === this.$travelStore.userId) {
-          this.form.image = photo
-        }
-      } catch (error) {
-        if (request === this.photoRequest) {
-          this.imageError = error instanceof Error ? error.message : 'Не удалось загрузить фото.'
-        }
-      } finally {
-        if (request === this.photoRequest) this.imageLoading = false
-      }
-    },
-    removePhoto() {
-      if (this.saving || this.imageLoading) return
-      this.form.image = ''
-      this.imageError = ''
-    },
-
     close() {
       if (this.saving) return
-      this.photoRequest += 1
       this.imageLoading = false
       this.$emit('close')
     },
@@ -275,9 +237,7 @@ export default defineComponent({
     },
     open: {
       handler(open: boolean) {
-        this.photoRequest += 1
         this.imageLoading = false
-        this.imageError = ''
         if (open) {
           Object.assign(
             this.form,

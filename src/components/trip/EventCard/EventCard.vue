@@ -3,6 +3,11 @@
     :class="style.eventCard"
     @dragstart.prevent
     @click="$emit('open')">
+    <span
+      v-if="current"
+      :class="style.currentLabel">
+      Сейчас
+    </span>
     <div :class="style.eventTime">
       <strong>{{ event.start }}</strong>
       <span>{{ event.end }}</span>
@@ -75,6 +80,7 @@ export default defineComponent({
   components: { Badge, Button, Tooltip, PhClock, PhMapPin, PhPencilSimple, PhTrash },
   props: {
     event: { type: Object as PropType<PlanEvent>, required: true },
+    current: Boolean,
     canEdit: Boolean,
     reordering: Boolean,
   },

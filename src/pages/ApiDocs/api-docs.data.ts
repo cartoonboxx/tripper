@@ -1,5 +1,105 @@
 import type { ApiEndpoint, OrmTable } from './ApiDocs.types'
 
+const profileResponse = {
+  data: {
+    id: '10000000-0000-4000-8000-000000000001',
+    name: 'Анна',
+    email: 'anna@example.com',
+    avatarColor: '#376B59',
+  },
+}
+
+const tripResponse = {
+  data: {
+    id: '20000000-0000-4000-8000-000000000001',
+    createdById: '10000000-0000-4000-8000-000000000001',
+    name: 'Флоренция',
+    country: 'Италия',
+    startDate: '2026-11-10',
+    endDate: '2026-11-15',
+    notes: 'Билеты в Уффици куплены',
+    photo: '',
+    archived: false,
+    role: 'organizer',
+  },
+}
+
+const placeResponse = {
+  data: {
+    id: '30000000-0000-4000-8000-000000000001',
+    ownerId: '10000000-0000-4000-8000-000000000001',
+    name: 'Сады Боболи',
+    categoryId: '60000000-0000-4000-8000-000000000001',
+    address: 'Piazza de’ Pitti, 1',
+    latitude: '43.7629',
+    longitude: '11.2489',
+    description: 'Зелёные аллеи и вид на город',
+    photo: '/photos/museum.jpg',
+  },
+}
+
+const eventsResponse = {
+  data: [
+    {
+      id: '40000000-0000-4000-8000-000000000001',
+      tripId: '20000000-0000-4000-8000-000000000001',
+      title: 'Прогулка в саду',
+      placeId: '30000000-0000-4000-8000-000000000001',
+      placeLabelSnapshot: '',
+      startDate: '2026-11-11',
+      startTime: '14:35',
+      endDate: '2026-11-11',
+      endTime: '15:35',
+      description: 'Встретиться у входа',
+      photo: '/photos/museum.jpg',
+    },
+  ],
+  meta: {
+    nextCursor: null,
+  },
+}
+
+const checklistResponse = {
+  data: {
+    id: '60000000-0000-4000-8000-000000000001',
+    ownerId: '10000000-0000-4000-8000-000000000001',
+    tripId: null,
+    title: 'В дорогу',
+    items: [
+      {
+        id: '40000000-0000-4000-8000-000000000001',
+        checklistId: '10000000-0000-4000-8000-000000000001',
+        title: 'Паспорт',
+        checked: false,
+        position: 0,
+      },
+    ],
+  },
+}
+
+const dayCostEstimateResponse = {
+  data: {
+    id: '10000000-0000-4000-8000-000000000001',
+    tripId: '20000000-0000-4000-8000-000000000001',
+    date: '2027-05-01',
+    inputHash: 'example-input-hash',
+    calculationVersion: 'v1',
+    providerModel: 'configured-model',
+    currency: 'RUB',
+    calculatedAt: '2027-01-01T10:00:00Z',
+    costs: [
+      {
+        id: '10000000-0000-4000-8000-000000000001',
+        dayCostEstimateId: '10000000-0000-4000-8000-000000000001',
+        eventId: '40000000-0000-4000-8000-000000000001',
+        amount: '1250.00',
+      },
+    ],
+    total: '1250.00',
+    isCurrent: true,
+  },
+}
+
 export const endpoints: ApiEndpoint[] = [
   {
     id: 'saveAnalysisExpenses',
@@ -62,14 +162,7 @@ export const endpoints: ApiEndpoint[] = [
       password: '<password>',
       accepted: true,
     },
-    response: {
-      data: {
-        id: '10000000-0000-4000-8000-000000000001',
-        name: 'Анна',
-        email: 'anna@example.com',
-        avatarColor: '#376B59',
-      },
-    },
+    response: profileResponse,
   },
   {
     id: 'operation3',
@@ -88,14 +181,7 @@ export const endpoints: ApiEndpoint[] = [
       email: 'anna@example.com',
       password: '<password>',
     },
-    response: {
-      data: {
-        id: '10000000-0000-4000-8000-000000000001',
-        name: 'Анна',
-        email: 'anna@example.com',
-        avatarColor: '#376B59',
-      },
-    },
+    response: profileResponse,
   },
   {
     id: 'operation4',
@@ -117,14 +203,7 @@ export const endpoints: ApiEndpoint[] = [
     access: 'Авторизованный пользователь',
     status: 200,
     responseSchema: 'UserResponse',
-    response: {
-      data: {
-        id: '10000000-0000-4000-8000-000000000001',
-        name: 'Анна',
-        email: 'anna@example.com',
-        avatarColor: '#376B59',
-      },
-    },
+    response: profileResponse,
   },
   {
     id: 'operation6',
@@ -141,14 +220,7 @@ export const endpoints: ApiEndpoint[] = [
     request: {
       name: 'Анна',
     },
-    response: {
-      data: {
-        id: '10000000-0000-4000-8000-000000000001',
-        name: 'Анна',
-        email: 'anna@example.com',
-        avatarColor: '#376B59',
-      },
-    },
+    response: profileResponse,
   },
   {
     id: 'deleteAccount',
@@ -266,20 +338,7 @@ export const endpoints: ApiEndpoint[] = [
       startDate: '2026-11-10',
       endDate: '2026-11-15',
     },
-    response: {
-      data: {
-        id: '20000000-0000-4000-8000-000000000001',
-        createdById: '10000000-0000-4000-8000-000000000001',
-        name: 'Флоренция',
-        country: 'Италия',
-        startDate: '2026-11-10',
-        endDate: '2026-11-15',
-        notes: 'Билеты в Уффици куплены',
-        photo: '',
-        archived: false,
-        role: 'organizer',
-      },
-    },
+    response: tripResponse,
   },
   {
     id: 'operation10',
@@ -291,20 +350,7 @@ export const endpoints: ApiEndpoint[] = [
     access: 'Участник поездки',
     status: 200,
     responseSchema: 'TripResponse',
-    response: {
-      data: {
-        id: '20000000-0000-4000-8000-000000000001',
-        createdById: '10000000-0000-4000-8000-000000000001',
-        name: 'Флоренция',
-        country: 'Италия',
-        startDate: '2026-11-10',
-        endDate: '2026-11-15',
-        notes: 'Билеты в Уффици куплены',
-        photo: '',
-        archived: false,
-        role: 'organizer',
-      },
-    },
+    response: tripResponse,
   },
   {
     id: 'operation11',
@@ -435,19 +481,7 @@ export const endpoints: ApiEndpoint[] = [
       longitude: '11.2489',
       description: 'Зелёные аллеи и вид на город',
     },
-    response: {
-      data: {
-        id: '30000000-0000-4000-8000-000000000001',
-        ownerId: '10000000-0000-4000-8000-000000000001',
-        name: 'Сады Боболи',
-        categoryId: '60000000-0000-4000-8000-000000000001',
-        address: 'Piazza de’ Pitti, 1',
-        latitude: '43.7629',
-        longitude: '11.2489',
-        description: 'Зелёные аллеи и вид на город',
-        photo: '/photos/museum.jpg',
-      },
-    },
+    response: placeResponse,
   },
   {
     id: 'operation15',
@@ -460,19 +494,7 @@ export const endpoints: ApiEndpoint[] = [
     access: 'Авторизованный пользователь',
     status: 200,
     responseSchema: 'PlaceResponse',
-    response: {
-      data: {
-        id: '30000000-0000-4000-8000-000000000001',
-        ownerId: '10000000-0000-4000-8000-000000000001',
-        name: 'Сады Боболи',
-        categoryId: '60000000-0000-4000-8000-000000000001',
-        address: 'Piazza de’ Pitti, 1',
-        latitude: '43.7629',
-        longitude: '11.2489',
-        description: 'Зелёные аллеи и вид на город',
-        photo: '/photos/museum.jpg',
-      },
-    },
+    response: placeResponse,
   },
   {
     id: 'operation16',
@@ -489,19 +511,7 @@ export const endpoints: ApiEndpoint[] = [
     request: {
       description: 'Купить билеты заранее',
     },
-    response: {
-      data: {
-        id: '30000000-0000-4000-8000-000000000001',
-        ownerId: '10000000-0000-4000-8000-000000000001',
-        name: 'Сады Боболи',
-        categoryId: '60000000-0000-4000-8000-000000000001',
-        address: 'Piazza de’ Pitti, 1',
-        latitude: '43.7629',
-        longitude: '11.2489',
-        description: 'Зелёные аллеи и вид на город',
-        photo: '/photos/museum.jpg',
-      },
-    },
+    response: placeResponse,
   },
   {
     id: 'operation17',
@@ -554,26 +564,7 @@ export const endpoints: ApiEndpoint[] = [
         },
       },
     ],
-    response: {
-      data: [
-        {
-          id: '40000000-0000-4000-8000-000000000001',
-          tripId: '20000000-0000-4000-8000-000000000001',
-          title: 'Прогулка в саду',
-          placeId: '30000000-0000-4000-8000-000000000001',
-          placeLabelSnapshot: '',
-          startDate: '2026-11-11',
-          startTime: '14:35',
-          endDate: '2026-11-11',
-          endTime: '15:35',
-          description: 'Встретиться у входа',
-          photo: '/photos/museum.jpg',
-        },
-      ],
-      meta: {
-        nextCursor: null,
-      },
-    },
+    response: eventsResponse,
   },
   {
     id: 'operation22',
@@ -696,26 +687,7 @@ export const endpoints: ApiEndpoint[] = [
     request: {
       eventIds: ['40000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000002'],
     },
-    response: {
-      data: [
-        {
-          id: '40000000-0000-4000-8000-000000000001',
-          tripId: '20000000-0000-4000-8000-000000000001',
-          title: 'Прогулка в саду',
-          placeId: '30000000-0000-4000-8000-000000000001',
-          placeLabelSnapshot: '',
-          startDate: '2026-11-11',
-          startTime: '14:35',
-          endDate: '2026-11-11',
-          endTime: '15:35',
-          description: 'Встретиться у входа',
-          photo: '/photos/museum.jpg',
-        },
-      ],
-      meta: {
-        nextCursor: null,
-      },
-    },
+    response: eventsResponse,
   },
   {
     id: 'operation27',
@@ -795,23 +767,7 @@ export const endpoints: ApiEndpoint[] = [
     request: {
       title: 'В дорогу',
     },
-    response: {
-      data: {
-        id: '60000000-0000-4000-8000-000000000001',
-        ownerId: '10000000-0000-4000-8000-000000000001',
-        tripId: null,
-        title: 'В дорогу',
-        items: [
-          {
-            id: '40000000-0000-4000-8000-000000000001',
-            checklistId: '10000000-0000-4000-8000-000000000001',
-            title: 'Паспорт',
-            checked: false,
-            position: 0,
-          },
-        ],
-      },
-    },
+    response: checklistResponse,
   },
   {
     id: 'operation29',
@@ -823,23 +779,7 @@ export const endpoints: ApiEndpoint[] = [
     access: 'Владелец чек-листа',
     status: 200,
     responseSchema: 'ChecklistResponse',
-    response: {
-      data: {
-        id: '60000000-0000-4000-8000-000000000001',
-        ownerId: '10000000-0000-4000-8000-000000000001',
-        tripId: null,
-        title: 'В дорогу',
-        items: [
-          {
-            id: '40000000-0000-4000-8000-000000000001',
-            checklistId: '10000000-0000-4000-8000-000000000001',
-            title: 'Паспорт',
-            checked: false,
-            position: 0,
-          },
-        ],
-      },
-    },
+    response: checklistResponse,
   },
   {
     id: 'operation30',
@@ -989,23 +929,7 @@ export const endpoints: ApiEndpoint[] = [
     request: {
       itemIds: ['40000000-0000-4000-8000-000000000001'],
     },
-    response: {
-      data: {
-        id: '60000000-0000-4000-8000-000000000001',
-        ownerId: '10000000-0000-4000-8000-000000000001',
-        tripId: null,
-        title: 'В дорогу',
-        items: [
-          {
-            id: '40000000-0000-4000-8000-000000000001',
-            checklistId: '10000000-0000-4000-8000-000000000001',
-            title: 'Паспорт',
-            checked: false,
-            position: 0,
-          },
-        ],
-      },
-    },
+    response: checklistResponse,
   },
   {
     id: 'operation37',
@@ -1424,28 +1348,7 @@ export const endpoints: ApiEndpoint[] = [
     access: 'Участник поездки',
     status: 200,
     responseSchema: 'DayCostEstimateResponse',
-    response: {
-      data: {
-        id: '10000000-0000-4000-8000-000000000001',
-        tripId: '20000000-0000-4000-8000-000000000001',
-        date: '2027-05-01',
-        inputHash: 'example-input-hash',
-        calculationVersion: 'v1',
-        providerModel: 'configured-model',
-        currency: 'RUB',
-        calculatedAt: '2027-01-01T10:00:00Z',
-        costs: [
-          {
-            id: '10000000-0000-4000-8000-000000000001',
-            dayCostEstimateId: '10000000-0000-4000-8000-000000000001',
-            eventId: '40000000-0000-4000-8000-000000000001',
-            amount: '1250.00',
-          },
-        ],
-        total: '1250.00',
-        isCurrent: true,
-      },
-    },
+    response: dayCostEstimateResponse,
   },
   {
     id: 'calculateDayCostEstimate',
@@ -1458,28 +1361,7 @@ export const endpoints: ApiEndpoint[] = [
     access: 'Организатор',
     status: 200,
     responseSchema: 'DayCostEstimateResponse',
-    response: {
-      data: {
-        id: '10000000-0000-4000-8000-000000000001',
-        tripId: '20000000-0000-4000-8000-000000000001',
-        date: '2027-05-01',
-        inputHash: 'example-input-hash',
-        calculationVersion: 'v1',
-        providerModel: 'configured-model',
-        currency: 'RUB',
-        calculatedAt: '2027-01-01T10:00:00Z',
-        costs: [
-          {
-            id: '10000000-0000-4000-8000-000000000001',
-            dayCostEstimateId: '10000000-0000-4000-8000-000000000001',
-            eventId: '40000000-0000-4000-8000-000000000001',
-            amount: '1250.00',
-          },
-        ],
-        total: '1250.00',
-        isCurrent: true,
-      },
-    },
+    response: dayCostEstimateResponse,
   },
   {
     id: 'uploadPhoto',

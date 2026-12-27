@@ -1,6 +1,11 @@
 .uiOverlay {
   background: rgb(20 28 25 / 42%);
   backdrop-filter: blur(4px);
+
+  @media (max-width: 600px) {
+    backdrop-filter: none;
+    overflow: clip;
+  }
 }
 
 .uiDialog {
@@ -30,9 +35,25 @@
   }
 }
 
+.overlayEnterActive,
+.overlayLeaveActive {
+  @media (max-width: 600px) {
+    transition-property: background-color;
+
+    > section {
+      will-change: transform;
+    }
+  }
+}
+
 .overlayEnterFrom,
 .overlayLeaveTo {
   opacity: 0;
+
+  @media (max-width: 600px) {
+    opacity: 1;
+    background-color: transparent;
+  }
 
   > section {
     transform: translate3d(0, var(--space-6), 0) scale(0.97);

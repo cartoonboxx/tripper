@@ -5,7 +5,3 @@ export interface EventFormProps {
   day: string
   event?: PlanEvent
 }
-
-export interface EventFormEmits {
-  close: []
-}

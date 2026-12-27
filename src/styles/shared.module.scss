@@ -126,56 +126,6 @@
   }
 }
 
-.twoColumn {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  gap: var(--space-6);
-
-  @include below(1050px) {
-    grid-template-columns: 1fr;
-  }
-}
-
-.statsGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-5);
-  margin-bottom: var(--space-6);
-
-  @include below(600px) {
-    grid-template-columns: 1fr;
-    gap: var(--space-3);
-  }
-}
-
-.statCard {
-  padding: var(--space-6);
-  @include panel;
-
-  .statLabel {
-    font-size: var(--text-xs);
-    color: var(--muted);
-    @include flex(var(--space-2));
-  }
-
-  .statNumber {
-    display: block;
-    font-size: var(--text-2xl);
-    letter-spacing: -0.7px;
-    margin-top: var(--space-3);
-    font-weight: 600;
-  }
-
-  .statCaption {
-    font-size: var(--text-xs);
-    color: var(--muted);
-  }
-
-  @include below(600px) {
-    padding: var(--space-4);
-  }
-}
-
 .formStack {
   display: flex;
   flex-direction: column;
@@ -229,40 +179,9 @@
   }
 }
 
-.fieldLabel {
-  font-size: var(--text-sm);
-  font-weight: 550;
-  display: block;
-  margin-bottom: var(--space-2);
-}
-
-.textarea {
-  resize: vertical;
-  min-height: 100px;
-  width: 100%;
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-2);
-  background: var(--surface);
-  font: inherit;
-  font-size: var(--text-base);
-  line-height: 1.7;
-  color: var(--text);
-}
-
 .errorText {
   color: var(--danger);
   font-size: var(--text-sm);
-}
-
-.divider {
-  height: 1px;
-  background: var(--border);
-  margin: var(--space-6) 0;
-}
-
-.iconAction {
-  color: var(--muted);
 }
 
 .smallLabel {

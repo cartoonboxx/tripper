@@ -1,4 +1,5 @@
 import { expect, test, type CDPSession, type Locator } from '@playwright/test'
+import { mockDashboardApi } from './fixtures/dashboard-api'
 
 async function swipe(
   client: CDPSession,
@@ -23,7 +24,22 @@ async function swipe(
   await client.send('Input.dispatchTouchEvent', { type: end, touchPoints: [] })
 }
 
+async function expectSheetHeight(panel: Locator, fraction: number) {
+  await expect
+    .poll(() =>
+      panel.evaluate((element) => {
+        const rect = element.getBoundingClientRect()
+        return (window.innerHeight - rect.top) / rect.height
+      }),
+    )
+    .toBeCloseTo(fraction, 2)
+}
+
 test.describe('mobile modal touch input', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockDashboardApi(page)
+  })
+
   test.use({ viewport: { width: 375, height: 667 }, hasTouch: true })
 
   test('touch gestures close from the handle, header and body, but not after a short or cancelled drag', async ({
@@ -60,10 +76,25 @@ test.describe('mobile modal touch input', () => {
     }
   })
 
+  test('a custom sheet opens at 60%, expands and snaps back', async ({ page }) => {
+    await page.goto('/ui-kit')
+    const client = await page.context().newCDPSession(page)
+    await page.getByRole('button', { name: 'Открыть широкий Modal' }).tap()
+    const panel = page.getByRole('dialog').locator('section')
+    const handle = panel.locator(':scope > div').first()
+    await expectSheetHeight(panel, 0.6)
+    await swipe(client, handle, -120)
+    await expectSheetHeight(panel, 1)
+    await swipe(client, handle, 120)
+    await expectSheetHeight(panel, 0.6)
+    await swipe(client, handle, 180)
+    await expect(panel).toHaveCount(0)
+  })
+
   test('touch scrolling and gestures on form controls keep a long modal open', async ({ page }) => {
     await page.goto('/dashboard')
     const client = await page.context().newCDPSession(page)
-    await page.getByRole('button', { name: 'Создать поездку', exact: true }).tap()
+    await page.locator('header').getByRole('button', { name: 'Создать поездку', exact: true }).tap()
     const dialog = page.getByRole('dialog')
     const panel = dialog.locator('section')
     const body = panel.locator(':scope > div').last()
@@ -87,6 +118,8 @@ test.describe('mobile modal touch input', () => {
       dialog.getByRole('heading', { name: 'Новое путешествие', exact: true }),
       150,
     )
+    await expectSheetHeight(panel, 0.5)
+    await swipe(client, panel.locator(':scope > div').first(), 220)
     await expect(dialog).toHaveCount(0)
     await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden')
   })

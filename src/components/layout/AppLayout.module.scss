@@ -199,11 +199,35 @@
   @include flex(var(--space-2));
   min-width: var(--space-11);
   padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font: inherit;
   font-size: var(--text-xs);
   color: var(--text);
+  cursor: pointer;
 
-  &:hover {
-    cursor: pointer;
+  &.isOpen .profileAvatar,
+  &:active .profileAvatar {
+    box-shadow: inset 0 2px 5px rgb(0 0 0 / 23%);
+    scale: var(--pressed-icon-scale, 0.94);
+    transition-duration: var(--motion-press-in);
+  }
+
+  &:active {
+    --pressed-icon-scale: 0.88;
+  }
+}
+
+.profileAvatar {
+  scale: var(--pressed-icon-scale, 1);
+  transition:
+    scale var(--motion-press-out) var(--ease-soft),
+    box-shadow var(--motion-press-out) var(--ease-soft);
+
+  @media (prefers-reduced-motion: reduce) {
+    --pressed-icon-scale: 1;
+    transition: none;
   }
 }
 

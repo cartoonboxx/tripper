@@ -16,9 +16,7 @@ for (const viewport of [
     expect(bounds.y).toBe(0)
     expect(bounds.width).toBe(viewport.width)
     expect(bounds.height).toBe(viewport.height)
-    const handle = (await dialog
-      .getByRole('button', { name: 'Свернуть панель адреса' })
-      .boundingBox())!
+    const handle = (await dialog.locator('[class*="_handle_"]').boundingBox())!
     expect(handle.y).toBeGreaterThan(viewport.height * 0.6)
     const logo = (await dialog.locator('.mapboxgl-ctrl-logo').boundingBox())!
     expect(logo.y + logo.height).toBeLessThanOrEqual(handle.y)

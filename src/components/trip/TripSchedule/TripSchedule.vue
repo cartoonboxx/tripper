@@ -70,6 +70,7 @@
             :style="draggedCardId === event.id ? { height: `${dragHeight}px` } : undefined">
             <EventCard
               :event="event"
+              :current="isCurrent(event)"
               :can-edit="canEdit"
               :class="[
                 canEdit && events.length > 1 && dragStyle.movable,
@@ -274,6 +275,8 @@ export default defineComponent({
       sharedStyle,
       style,
       selectedDay: '',
+      now: Date.now(),
+      minuteTimer: 0,
       error: '',
       deleteError: '',
       deletingEvent: false,
@@ -327,7 +330,22 @@ export default defineComponent({
     },
   },
 
+  mounted() {
+    this.updateTime()
+  },
+  beforeUnmount() {
+    window.clearTimeout(this.minuteTimer)
+  },
   methods: {
+    updateTime() {
+      this.now = Date.now()
+      this.minuteTimer = window.setTimeout(this.updateTime, 60000 - (this.now % 60000))
+    },
+    isCurrent(event: PlanEvent) {
+      const start = Date.parse(`${event.day}T${event.start}`)
+      const end = Date.parse(`${event.endDay || event.day}T${event.end}`)
+      return start <= this.now && this.now < end
+    },
     eventSaved(event: PlanEvent) {
       this.creating = false
       this.editing = undefined

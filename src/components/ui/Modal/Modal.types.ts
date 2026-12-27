@@ -1,9 +1,7 @@
 export interface ModalProps {
   open: boolean
   title: string
+  breakpoints?: number[]
+  initialBreakpoint?: number
   wide?: boolean
-}
-
-export interface ModalEmits {
-  close: []
 }

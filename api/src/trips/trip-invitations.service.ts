@@ -12,7 +12,7 @@ import { InvitationsEntity } from '../users/entities/invitation.entity.js';
 import { TripsEntity } from './entities/trips.entity.js';
 import { TripMembersEntity } from './entities/trip-member.entity.js';
 import { CreateTripInvitationDto } from './dto/create-trip-invitation.dto.js';
-import { tripAccess } from './utils.js';
+import { tripAccess, tripData } from './utils.js';
 
 @Injectable()
 export class TripInvitationsService {
@@ -135,20 +135,7 @@ export class TripInvitationsService {
           useCount: invitation.useCount + 1,
         });
       }
-      return {
-        data: {
-          id: trip.id,
-          createdById: trip.createdById,
-          name: trip.name,
-          country: trip.country,
-          startDate: trip.startDate,
-          endDate: trip.endDate,
-          notes: trip.notes,
-          photo: trip.photo,
-          archived: trip.archived,
-          role: member.role,
-        },
-      };
+      return { data: tripData(trip, member.role) };
     });
   }
 

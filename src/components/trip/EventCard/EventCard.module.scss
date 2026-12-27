@@ -18,6 +18,19 @@
   }
 }
 
+.currentLabel {
+  position: absolute;
+  top: -1px;
+  right: var(--space-4);
+  transform: translateY(-50%);
+  padding-inline: var(--space-2);
+  background: linear-gradient(var(--background) 50%, var(--surface) 50%);
+  color: var(--primary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: var(--space-4);
+}
+
 .eventTime {
   width: 56px;
   flex-shrink: 0;
@@ -62,12 +75,12 @@
     flex-shrink: 0;
 
     @include below(1100px) {
-      width: 58px;
+      width: 70px;
       height: 70px;
     }
 
     @include below(650px) {
-      width: 48px;
+      width: 62px;
       height: 62px;
     }
   }

@@ -184,23 +184,3 @@
     @include flex(var(--space-2));
   }
 }
-
-.authDemo {
-  @include flex(var(--space-2));
-  align-items: flex-start;
-  font-size: var(--text-xs);
-  line-height: 1.8;
-  color: var(--muted);
-  padding: var(--space-4);
-  background: var(--background);
-  border-radius: var(--radius-2);
-  margin-top: var(--space-6);
-}
-
-.authGuest {
-  @include flex(var(--space-1));
-  justify-content: center;
-  font-size: var(--text-xs);
-  color: var(--primary);
-  margin-top: var(--space-5);
-}

@@ -1,9 +1,4 @@
-import {
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { ReorderTripEventsDto } from './dto/reorder-trip-events.dto.js';
 import { GetTripsQueryDto } from './dto/get-trips-query-dto.dto.js';
 import { DataSource } from 'typeorm';
@@ -23,6 +18,7 @@ import {
   eventPlace,
   validateEventDay,
   reorderDayEvents,
+  tripAccess,
   tripData,
 } from './utils.js';
 
@@ -64,18 +60,7 @@ export class TripsService {
     const lastTrip = page.at(-1)?.trip;
 
     return {
-      data: page.map(({ trip, role }) => ({
-        id: trip.id,
-        createdById: trip.createdById,
-        name: trip.name,
-        country: trip.country,
-        startDate: trip.startDate,
-        endDate: trip.endDate,
-        notes: trip.notes,
-        photo: trip.photo,
-        archived: trip.archived,
-        role,
-      })),
+      data: page.map(({ trip, role }) => tripData(trip, role)),
       meta: {
         nextCursor:
           hasMore && lastTrip
@@ -140,21 +125,13 @@ export class TripsService {
 
   async updateTrip(userId: string, id: string, dto: UpdateTripDto) {
     return this.dataSource.transaction(async (manager) => {
-      const trip = await manager.findOne(TripsEntity, {
-        where: { id },
-        lock: { mode: 'pessimistic_write' },
-      });
-      const member = await manager.findOne(TripMembersEntity, {
-        where: { tripId: id, userId },
-        lock: { mode: 'pessimistic_write' },
-      });
-
-      if (!trip || !member) {
-        throw new NotFoundException('Поездка не найдена');
-      }
-      if (member.role !== 'organizer') {
-        throw new ForbiddenException('Редактировать поездку может только организатор');
-      }
+      const { trip, member } = await tripAccess(
+        manager,
+        userId,
+        id,
+        true,
+        'Редактировать поездку может только организатор',
+      );
 
       if (dto.archived !== undefined) trip.archived = dto.archived;
       if (dto.name !== undefined) trip.name = dto.name;
@@ -169,40 +146,13 @@ export class TripsService {
       }
 
       const savedTrip = await manager.save(trip);
-      return {
-        data: {
-          id: savedTrip.id,
-          createdById: savedTrip.createdById,
-          name: savedTrip.name,
-          country: savedTrip.country,
-          startDate: savedTrip.startDate,
-          endDate: savedTrip.endDate,
-          notes: savedTrip.notes,
-          photo: savedTrip.photo,
-          archived: savedTrip.archived,
-          role: member.role,
-        },
-      };
+      return { data: tripData(savedTrip, member.role) };
     });
   }
 
   async deleteTrip(userId: string, id: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      const trip = await manager.findOne(TripsEntity, {
-        where: { id },
-        lock: { mode: 'pessimistic_write' },
-      });
-      const member = await manager.findOne(TripMembersEntity, {
-        where: { tripId: id, userId },
-        lock: { mode: 'pessimistic_write' },
-      });
-
-      if (!trip || !member) {
-        throw new NotFoundException('Поездка не найдена');
-      }
-      if (member.role !== 'organizer') {
-        throw new ForbiddenException('Удалять поездку может только организатор');
-      }
+      await tripAccess(manager, userId, id, true, 'Удалять поездку может только организатор');
 
       await manager.delete(TripsEntity, id);
     });
@@ -270,18 +220,13 @@ export class TripsService {
 
   async createTripEvent(userId: string, id: string, dto: CreateTripEventDto) {
     return this.dataSource.transaction(async (manager) => {
-      const trip = await manager.findOne(TripsEntity, {
-        where: { id },
-        lock: { mode: 'pessimistic_write' },
-      });
-      const member = await manager.findOne(TripMembersEntity, {
-        where: { tripId: id, userId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!trip || !member) throw new NotFoundException('Поездка не найдена');
-      if (member.role !== 'organizer') {
-        throw new ForbiddenException('Создавать события может только организатор');
-      }
+      const { trip } = await tripAccess(
+        manager,
+        userId,
+        id,
+        true,
+        'Создавать события может только организатор',
+      );
 
       validateEventRange(dto, trip);
       const place = dto.placeId == null ? null : await eventPlace(manager, userId, id, dto.placeId);
@@ -350,18 +295,13 @@ export class TripsService {
   async reorderTripEvents(userId: string, tripId: string, day: string, dto: ReorderTripEventsDto) {
     return this.dataSource.transaction(async (manager) => {
       // All event writes lock the trip first, including concurrent creates and deletes.
-      const trip = await manager.findOne(TripsEntity, {
-        where: { id: tripId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      const member = await manager.findOne(TripMembersEntity, {
-        where: { tripId, userId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!trip || !member) throw new NotFoundException('Поездка не найдена');
-      if (member.role !== 'organizer') {
-        throw new ForbiddenException('Переставлять события может только организатор');
-      }
+      const { trip } = await tripAccess(
+        manager,
+        userId,
+        tripId,
+        true,
+        'Переставлять события может только организатор',
+      );
       validateEventDay(day, trip);
       const events = await manager
         .getRepository(PlanEventsEntity)

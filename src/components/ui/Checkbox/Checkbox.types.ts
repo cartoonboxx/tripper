@@ -3,7 +3,3 @@ export interface CheckboxProps {
   label?: string
   disabled?: boolean
 }
-
-export interface CheckboxEmits {
-  'update:modelValue': [value: boolean]
-}

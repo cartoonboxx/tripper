@@ -5,6 +5,10 @@
   transform-origin: center;
 
   &.isPressed {
+    --pressed-background: var(--primary);
+    --pressed-color: white;
+    --pressed-icon-scale: 0.88;
+
     scale: 0.975;
     opacity: 0.78;
     transition-duration: var(--motion-press-in);

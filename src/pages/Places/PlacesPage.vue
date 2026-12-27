@@ -57,22 +57,6 @@
             <PhMapPin :size="16" />
             {{ place.address || 'Адрес не указан' }}
           </div>
-          <div
-            v-if="canManagePlaces"
-            :class="style.placeCardFooter">
-            <Button
-              variant="ghost"
-              icon-only
-              @click="open(place)">
-              <PhPencilSimple :size="16" />
-            </Button>
-            <Button
-              variant="ghost"
-              icon-only
-              @click="deleting = place">
-              <PhTrash size="16" />
-            </Button>
-          </div>
         </div>
       </Card>
     </div>
@@ -150,14 +134,12 @@
           {{ saveError }}
         </p>
         <PhotoUpload
+          allow-paste
           :disabled="saving"
-          @upload="uploadPhoto"
-          @remove="removePhoto"
+          v-model:image="form.image"
+          @loading="imageLoading = $event"
           label="Фото"
-          preview-alt="Выбранное фото места"
-          :image="form.image"
-          :loading="imageLoading"
-          :error="imageError" />
+          preview-alt="Выбранное фото места" />
         <div :class="sharedStyle.formActions">
           <Button
             variant="secondary"
@@ -248,17 +230,9 @@
 </template>
 <script lang="ts">
 import { defineAsyncComponent, defineComponent, markRaw } from 'vue'
-import {
-  PhBookmarkSimple,
-  PhMagnifyingGlass,
-  PhMapPin,
-  PhPencilSimple,
-  PhPlus,
-  PhTrash,
-} from '@phosphor-icons/vue'
+import { PhBookmarkSimple, PhMagnifyingGlass, PhMapPin, PhPlus } from '@phosphor-icons/vue'
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import { Button, Card, Badge, Modal, Input, Select, EmptyState, Drawer } from '@/components/ui'
-import { uploadPhoto } from '@/api/media'
 import PhotoUpload from '@/components/PhotoUpload/PhotoUpload.vue'
 import type { PlaceMapSelection } from './PlaceMapPicker/PlaceMapPicker.types'
 import type { Place, PlaceCoordinates } from '@/types/trip.types'
@@ -269,14 +243,12 @@ import style from './PlacesPage.module.scss'
 export default defineComponent({
   name: 'PlacesPage',
   components: {
-    PhTrash,
     PlaceMapPicker: defineAsyncComponent(() => import('./PlaceMapPicker/PlaceMapPicker.vue')),
     SectionHeader,
     PhotoUpload,
     PhBookmarkSimple,
     PhMagnifyingGlass,
     PhMapPin,
-    PhPencilSimple,
     PhPlus,
     Button,
     Card,
@@ -299,9 +271,7 @@ export default defineComponent({
       deleteError: '',
       search: '',
       selectedCategory: '',
-      imageError: '',
       imageLoading: false,
-      photoRequest: 0,
       creating: false,
       selectingPoint: false,
       detail: undefined as Place | undefined,
@@ -353,39 +323,7 @@ export default defineComponent({
       )
     },
   },
-  beforeUnmount() {
-    this.photoRequest += 1
-  },
   methods: {
-    async uploadPhoto(event: Event) {
-      if (this.saving || this.imageLoading) return
-      const input = event.target as HTMLInputElement
-      const file = input.files?.[0]
-      input.value = ''
-      if (!file) return
-      const request = ++this.photoRequest
-      const userId = this.$travelStore.userId
-      this.imageLoading = true
-      this.imageError = ''
-      try {
-        const photo = await uploadPhoto(file)
-        if (request === this.photoRequest && userId === this.$travelStore.userId) {
-          this.form.image = photo
-        }
-      } catch (error) {
-        if (request === this.photoRequest) {
-          this.imageError = error instanceof Error ? error.message : 'Не удалось загрузить фото.'
-        }
-      } finally {
-        if (request === this.photoRequest) this.imageLoading = false
-      }
-    },
-    removePhoto() {
-      if (this.saving || this.imageLoading) return
-      this.form.image = ''
-      this.imageError = ''
-    },
-
     selectPoint(point: PlaceMapSelection) {
       this.form.coordinates = { latitude: point.latitude, longitude: point.longitude }
       this.form.address = point.address ?? ''
@@ -462,7 +400,6 @@ export default defineComponent({
       if (!this.canManagePlaces || this.saving) return
       this.closeForm()
       this.saveError = ''
-      this.imageError = ''
       this.editing = place
       this.form = {
         name: place?.name || '',
@@ -478,7 +415,6 @@ export default defineComponent({
 
     closeForm() {
       if (this.saving) return
-      this.photoRequest += 1
       this.imageLoading = false
       this.selectingPoint = false
       this.creating = false

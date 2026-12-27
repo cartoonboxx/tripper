@@ -522,6 +522,8 @@
     </Modal>
     <Modal
       :open="wideModal"
+      :breakpoints="[0, 0.6, 1]"
+      :initial-breakpoint="0.6"
       title="Широкое модальное окно"
       wide
       @close="wideModal = false">

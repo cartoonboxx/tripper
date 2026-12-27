@@ -5,7 +5,13 @@
       :class="[style.dialog, fullscreen && style.dialogFullscreen]"
       @cancel.prevent="$emit('close')"
       @click="closeOnBackdrop">
-      <div :class="style.panel">
+      <div
+        :class="[style.panel, sheetProgress !== null && style.dragging]"
+        :style="{ '--sheet-progress': sheetProgress === null ? undefined : `${sheetProgress}fr` }"
+        @touchstart.passive="startSheetDrag"
+        @touchmove="moveSheet"
+        @touchend="endSheetDrag"
+        @touchcancel="cancelSheetDrag">
         <SectionHeader
           header="Место на карте"
           paragraph="Укажите адрес места на карте.">
@@ -24,6 +30,7 @@
               {{ fullscreen ? 'Свернуть' : 'На весь экран' }}
             </Button>
             <Button
+              :class="style.closeButton"
               :variant="mobile ? 'secondary' : 'ghost'"
               size="md"
               iconOnly
@@ -34,21 +41,16 @@
           </template>
         </SectionHeader>
         <div :class="style.workspace">
-          <button
+          <div
             v-if="mobile"
-            type="button"
-            :class="[style.handle, collapsed && style.collapsed]"
-            @touchstart="handleStart = $event.touches[0]!.clientY"
-            @touchend="swipeHandle"
-            @click="collapsed = !collapsed">
-            <span :class="style.controlLabel">
-              {{ collapsed ? 'Развернуть панель адреса' : 'Свернуть панель адреса' }}
-            </span>
-          </button>
+            ref="handle"
+            :class="[style.handle, collapsed && style.collapsed]" />
           <div
             :class="[style.sheetRow, collapsed && style.collapsed]"
             :inert="collapsed">
-            <aside :class="style.sidebar">
+            <aside
+              ref="sidebar"
+              :class="style.sidebar">
               <div :class="style.searchPanel">
                 <form
                   ref="search"
@@ -189,18 +191,15 @@
         <div
           :class="[style.sheetRow, collapsed && style.collapsed]"
           :inert="collapsed">
-          <footer :class="style.footer">
+          <footer
+            ref="footer"
+            :class="style.footer">
             <p
               v-if="hasPoint"
               :class="style.coordinates">
               Выбранная точка: {{ latitude.toFixed(6) }}, {{ longitude.toFixed(6) }}
             </p>
             <div :class="style.actions">
-              <Button
-                variant="secondary"
-                @click="$emit('close')">
-                Отмена
-              </Button>
               <Button
                 :disabled="!mapReady || !hasPoint || resolving || searching || draggingPoint"
                 @click="confirmSelection">
@@ -267,7 +266,8 @@ export default defineComponent({
       style,
       fullscreen: false,
       collapsed: false,
-      handleStart: 0,
+      sheetStart: null as { x: number; y: number; time: number; height: number } | null,
+      sheetProgress: null as number | null,
       mobile: window.matchMedia('(max-width: 700px)').matches,
       mobileViewport: null as MediaQueryList | null,
       overlay: null as OverlayController | null,
@@ -349,13 +349,66 @@ export default defineComponent({
     },
   },
   methods: {
-    swipeHandle(event: TouchEvent) {
-      const distance = event.changedTouches[0]!.clientY - this.handleStart
-      if (Math.abs(distance) < 16) return
+    startSheetDrag(event: TouchEvent) {
+      this.cancelSheetDrag()
+      const touch = event.touches[0]
+      const target = event.target
+      if (!this.mobile || !touch || event.touches.length !== 1 || !(target instanceof Element))
+        return
+      const handle = this.$refs.handle as HTMLElement
+      const sidebar = this.$refs.sidebar as HTMLElement
+      const footer = this.$refs.footer as HTMLElement
+      if (!handle.contains(target)) {
+        if (!sidebar.contains(target) && !footer.contains(target)) return
+        if (target.closest('input, button, textarea, select, a, ul')) return
+        if (sidebar.contains(target) && sidebar.scrollTop > 0) return
+      }
+      this.sheetStart = {
+        x: touch.clientX,
+        y: touch.clientY,
+        time: performance.now(),
+        height: sidebar.offsetHeight + footer.offsetHeight,
+      }
+    },
+    moveSheet(event: TouchEvent) {
+      const start = this.sheetStart
+      if (!start) return
+      const touch = event.touches[0]
+      if (!touch || event.touches.length !== 1 || !event.cancelable) {
+        this.cancelSheetDrag()
+        return
+      }
+      const distance = touch.clientY - start.y
+      if (this.sheetProgress === null) {
+        const horizontal = Math.abs(touch.clientX - start.x)
+        if (Math.max(horizontal, Math.abs(distance)) < 6) return
+        if (horizontal > Math.abs(distance) || (this.collapsed ? distance > 0 : distance < 0)) {
+          this.cancelSheetDrag()
+          return
+        }
+      }
       event.preventDefault()
-      this.collapsed = distance > 0
+      const origin = this.collapsed ? 0 : 1
+      this.sheetProgress = Math.min(1, Math.max(0, origin - distance / start.height))
+    },
+    endSheetDrag(event: TouchEvent) {
+      const start = this.sheetStart
+      const touch = event.changedTouches[0]
+      if (start && touch && this.sheetProgress !== null) {
+        if (event.cancelable) event.preventDefault()
+        const distance = touch.clientY - start.y
+        const speed = Math.abs(distance) / Math.max(1, performance.now() - start.time)
+        if (Math.abs(distance) > 35 && speed > 0.5) this.collapsed = distance > 0
+        else this.collapsed = this.sheetProgress < 0.5
+      }
+      this.cancelSheetDrag()
+    },
+    cancelSheetDrag() {
+      this.sheetStart = null
+      this.sheetProgress = null
     },
     updateMobileViewport() {
+      this.cancelSheetDrag()
       this.collapsed = false
       this.mobile = this.mobileViewport?.matches ?? false
       if (this.mobile && this.selectedAddress) this.query = this.selectedAddress
