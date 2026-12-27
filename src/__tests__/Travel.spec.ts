@@ -6,6 +6,31 @@ import { initialChecklists } from '@/data/trips.data'
 beforeEach(() => setActivePinia(createPinia()))
 
 describe('travel data', () => {
+  it('marks linked places only when an event ends, including overnight events', () => {
+    const store = useTravelStore()
+    const event = {
+      id: 'one',
+      tripId: 'trip',
+      title: 'Вечер',
+      day: '2026-12-27',
+      start: '22:00',
+      end: '23:00',
+      place: 'Парк',
+      placeId: 'park',
+      description: '',
+      image: '',
+    }
+    store.events = [
+      event,
+      { ...event, id: 'two', placeId: 'other', endDay: '2026-12-28', end: '01:00' },
+      { ...event, id: 'three', day: '2026-12-29' },
+    ]
+    expect(store.visitedPlaceIds(Date.parse('2026-12-27T22:59'))).toEqual(new Set())
+    expect(store.visitedPlaceIds(Date.parse('2026-12-27T23:00'))).toEqual(new Set(['park']))
+    expect(store.visitedPlaceIds(Date.parse('2026-12-28T01:00'))).toEqual(
+      new Set(['park', 'other']),
+    )
+  })
   it('starts with no personal records and keeps the default checklists', () => {
     const store = useTravelStore()
     for (const records of [

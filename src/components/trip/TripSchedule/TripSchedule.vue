@@ -241,6 +241,7 @@ import TodayWeather from '@/components/trip/TodayWeather/TodayWeather.vue'
 import ChecklistsComponent from '@/pages/Checklists/ChecklistsPage.vue'
 import type { PlanEvent } from '@/types/trip.types'
 import cardDrag from '@/mixins/cardDrag'
+import minuteClock from '@/mixins/minuteClock'
 import tripContext from '@/mixins/tripContext'
 import TripAnalysis from '@/components/trip/TripAnalysis/TripAnalysis.vue'
 
@@ -268,15 +269,13 @@ export default defineComponent({
     EventForm,
     PlaceMap,
   },
-  mixins: [tripContext, cardDrag],
+  mixins: [tripContext, cardDrag, minuteClock],
   props: { today: { type: Boolean, default: false } },
   data() {
     return {
       sharedStyle,
       style,
       selectedDay: '',
-      now: Date.now(),
-      minuteTimer: 0,
       error: '',
       deleteError: '',
       deletingEvent: false,
@@ -330,17 +329,7 @@ export default defineComponent({
     },
   },
 
-  mounted() {
-    this.updateTime()
-  },
-  beforeUnmount() {
-    window.clearTimeout(this.minuteTimer)
-  },
   methods: {
-    updateTime() {
-      this.now = Date.now()
-      this.minuteTimer = window.setTimeout(this.updateTime, 60000 - (this.now % 60000))
-    },
     isCurrent(event: PlanEvent) {
       const start = Date.parse(`${event.day}T${event.start}`)
       const end = Date.parse(`${event.endDay || event.day}T${event.end}`)

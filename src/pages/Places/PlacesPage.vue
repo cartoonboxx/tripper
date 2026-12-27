@@ -52,7 +52,10 @@
             :class="style.placeTitle">
             {{ place.name }}
           </button>
-          <p>{{ place.category }}</p>
+          <p>
+            {{ place.category }}
+            <Badge v-if="visitedPlaceIds.has(place.id)">Посещено</Badge>
+          </p>
           <div :class="style.placeAddress">
             <PhMapPin :size="16" />
             {{ place.address || 'Адрес не указан' }}
@@ -173,6 +176,7 @@
           :alt="detail.name"
           :class="sharedStyle.detailCover" />
         <Badge>{{ detail.category }}</Badge>
+        <Badge v-if="visitedPlaceIds.has(detail.id)">Посещено</Badge>
         <p :class="style.placeAddress">
           <PhMapPin :size="17" />
           {{ detail.address || 'Адрес не указан' }}
@@ -236,6 +240,7 @@ import { Button, Card, Badge, Modal, Input, Select, EmptyState, Drawer } from '@
 import PhotoUpload from '@/components/PhotoUpload/PhotoUpload.vue'
 import type { PlaceMapSelection } from './PlaceMapPicker/PlaceMapPicker.types'
 import type { Place, PlaceCoordinates } from '@/types/trip.types'
+import minuteClock from '@/mixins/minuteClock'
 import tripContext from '@/mixins/tripContext'
 import sharedStyle from '@/styles/shared.module.scss'
 import style from './PlacesPage.module.scss'
@@ -259,7 +264,7 @@ export default defineComponent({
     EmptyState,
     Drawer,
   },
-  mixins: [tripContext],
+  mixins: [tripContext, minuteClock],
   data() {
     return {
       style,
@@ -297,6 +302,10 @@ export default defineComponent({
       if (category && !options.some((option) => option.value === category))
         options.push({ label: category, value: category })
       return options
+    },
+    visitedPlaceIds() {
+      if (this.tripId) return new Set<string>()
+      return this.store.visitedPlaceIds(this.now)
     },
     availablePlaces() {
       return this.tripId ? this.store.placesForTrip(this.tripId) : this.store.places

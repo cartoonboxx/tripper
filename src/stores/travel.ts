@@ -666,6 +666,15 @@ export const useTravelStore = defineStore('travel', {
     editable(tripId: string): boolean {
       return this.trips.find((trip) => trip.id === tripId)?.role === 'organizer'
     },
+    visitedPlaceIds(now: number): Set<string> {
+      const ids = new Set<string>()
+      for (const event of this.events) {
+        if (!event.placeId) continue
+        const end = Date.parse(`${event.endDay || event.day}T${event.end}`)
+        if (end <= now) ids.add(event.placeId)
+      }
+      return ids
+    },
     placesForTrip(tripId: string): Place[] {
       const ids = new Set(
         this.events.filter((event) => event.tripId === tripId).map((event) => event.placeId),

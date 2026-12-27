@@ -57,12 +57,25 @@ test('edits saved places, preserves rejected forms and deletes through API', asy
       return route.fulfill({ status: 204, headers })
     }
     const data: Record<string, unknown[]> = {
+      trips: [{ id: 'trip', name: 'Поездка', startDate: '2020-01-01', endDate: '2020-01-01' }],
+      'trips/trip/events': [
+        {
+          id: 'event',
+          tripId: 'trip',
+          title: 'Экскурсия',
+          placeId: 'place',
+          startDate: '2020-01-01',
+          startTime: '10:00',
+          endTime: '11:00',
+        },
+      ],
       categories: [{ id: 'museum', name: 'Музей', domain: 'places' }],
       places: place ? [place] : [],
     }
     return route.fulfill({ json: { data: data[path] ?? [], meta: { nextCursor: null } }, headers })
   })
   await page.goto('/dashboard/places')
+  await expect(page.getByText('Посещено', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Музей', exact: true }).click()
   await page.getByRole('button', { name: 'Редактировать', exact: true }).click()
   const dialog = page.getByRole('dialog')
