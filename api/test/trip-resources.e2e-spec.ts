@@ -192,20 +192,6 @@ describe.skipIf(process.env.TRIP_DATABASE_TESTS !== 'true')(
         .expect(401);
     });
 
-    it('rejects unknown push services and requires a valid session', async () => {
-      await http().get('/push').expect(401);
-      await http().get('/push').set(auth()).expect(200);
-      await http()
-        .put('/push')
-        .set(auth())
-        .send({
-          endpoint: 'https://example.org/push',
-          keys: { auth: 'a'.repeat(22), p256dh: 'b'.repeat(87) },
-        })
-        .expect(422);
-      await http().delete('/push').set(auth()).expect(204);
-    });
-
     it('transfers owned data with new references and rolls back invalid files', async () => {
       const category = await db.manager.save(
         db.manager.create(CategoriesEntity, { ownerId: owner.id, name: 'Cafe', domain: 'places' }),

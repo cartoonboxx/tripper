@@ -4,10 +4,11 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { DataSource, IsNull, MoreThan, QueryFailedError } from 'typeorm';
+import { And, DataSource, In, IsNull, MoreThan, Not, QueryFailedError } from 'typeorm';
 import { isUUID } from 'class-validator';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { GetCategoriesQueryDto } from './dto/get-categories-query.dto.js';
+import { UsersEntity } from '../users/entities/users.entity.js';
 import { defaultCategories } from './default-categories.data.js';
 import type { CategoryDomain } from './entities/category.entity.js';
 import { CategoriesEntity } from './entities/category.entity.js';
@@ -84,23 +85,35 @@ export class CategoriesService {
     }
     if (!query.cursor) await this.ensureDefaultCategories();
 
+    const user = await this.dataSource.getRepository(UsersEntity).findOneOrFail({
+      where: { id: userId },
+      select: { hiddenCategoryIds: true },
+    });
+    const hidden = user.hiddenCategoryIds;
     const limit = query.limit ?? 50;
+    const includeHidden = query.includeHidden === 'true';
     const filters = {
-      isActive: true,
       ...(query.domain ? { domain: query.domain } : {}),
       ...(cursor ? { id: MoreThan(cursor) } : {}),
     };
+    if (hidden.length && !includeHidden) {
+      const visible = Not(In(hidden));
+      filters.id = cursor ? And(MoreThan(cursor), visible) : visible;
+    }
     const rows = await this.dataSource.getRepository(CategoriesEntity).find({
       where: [
-        { ...filters, ownerId: IsNull() },
-        { ...filters, ownerId: userId },
+        { ...filters, ownerId: IsNull(), isActive: true },
+        { ...filters, ownerId: userId, ...(!includeHidden && { isActive: true }) },
       ],
       order: { id: 'ASC' },
       take: limit + 1,
     });
     const page = rows.slice(0, limit);
     return {
-      data: page.map((category) => this.categoryData(category)),
+      data: page.map((category) => ({
+        ...this.categoryData(category),
+        isActive: category.isActive && !hidden.includes(category.id),
+      })),
       meta: {
         nextCursor:
           rows.length > limit
@@ -116,6 +129,23 @@ export class CategoriesService {
     const result = await this.dataSource
       .getRepository(CategoriesEntity)
       .update({ id, ownerId: userId }, { isActive: false });
-    if (!result.affected) throw new NotFoundException('Категория не найдена');
+    if (result.affected) return;
+
+    const system = await this.dataSource.getRepository(CategoriesEntity).existsBy({
+      id,
+      ownerId: IsNull(),
+      isActive: true,
+    });
+    if (!system) throw new NotFoundException('Категория не найдена');
+
+    await this.dataSource
+      .createQueryBuilder()
+      .update(UsersEntity)
+      .set({ hiddenCategoryIds: () => 'array_append(hidden_category_ids, :categoryId)' })
+      .where('id = :userId AND NOT (:categoryId = ANY(hidden_category_ids))', {
+        userId,
+        categoryId: id,
+      })
+      .execute();
   }
 }

@@ -16,6 +16,7 @@ export interface ApiTrip {
   role: MemberRole
 }
 export interface ApiCategory {
+  isActive?: boolean
   ownerId?: string | null
   id: string
   domain: CategoryDomain

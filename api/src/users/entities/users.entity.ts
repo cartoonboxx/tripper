@@ -45,6 +45,15 @@ export class UsersEntity {
   })
   avatarColor!: string;
 
+  @Column({
+    name: 'hidden_category_ids',
+    type: 'uuid',
+    array: true,
+    default: '{}',
+    select: false,
+  })
+  hiddenCategoryIds!: string[];
+
   @BeforeInsert()
   @BeforeUpdate()
   normalizeEmail() {

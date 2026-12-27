@@ -41,7 +41,7 @@ test('creates expense and place categories, handles errors and reloads them', as
         })
         return
       }
-      const category = { ...body, id: `category-${categories.length}` }
+      const category = { ...body, ownerId: 'user', id: `category-${categories.length}` }
       categories.push(category)
       await route.fulfill({ status: 201, json: { data: category }, headers })
       return

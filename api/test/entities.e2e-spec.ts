@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import type { TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import type { QueryRunner } from 'typeorm';
+import { CategoriesService } from '../src/categories/categories.service.js';
 import { AppModule } from '../src/app.module.js';
 import { UsersEntity } from '../src/users/entities/users.entity.js';
 
@@ -96,6 +97,47 @@ describe.skipIf(process.env.ENTITY_DATABASE_TESTS !== 'true')('Entity schema (Po
       );
     }
   });
+  it('hides a default only for the requesting account and keeps its label available', async () => {
+    const service = module.get(CategoriesService);
+    const users = db.getRepository(UsersEntity);
+    const ids = [randomUUID(), randomUUID()];
+    await users.insert(
+      ids.map((id) => ({ id, name: 'Test', email: id + '@example.com', passwordHash: 'hash' })),
+    );
+    try {
+      const first = await service.findAll(ids[0], { domain: 'places', limit: 1 });
+      const next = await service.findAll(ids[0], {
+        domain: 'places',
+        limit: 1,
+        cursor: first.meta.nextCursor!,
+      });
+      const id = next.data[0].id;
+      await Promise.all([service.remove(ids[0], id), service.remove(ids[0], id)]);
+      const saved = await users.findOneOrFail({
+        where: { id: ids[0] },
+        select: { hiddenCategoryIds: true },
+      });
+      expect(saved.hiddenCategoryIds).toEqual([id]);
+      const page = await service.findAll(ids[0], {
+        domain: 'places',
+        limit: 1,
+        cursor: first.meta.nextCursor!,
+      });
+      expect(page.data[0].id).not.toBe(id);
+      const visible = await service.findAll(ids[0], { limit: 50 });
+      expect(visible.data.some((row) => row.id === id)).toBe(false);
+      const all = await service.findAll(ids[0], { limit: 50, includeHidden: 'true' });
+      expect(all.data.find((row) => row.id === id)).toMatchObject({
+        isActive: false,
+        name: next.data[0].name,
+      });
+      const other = await service.findAll(ids[1], { limit: 50 });
+      expect(other.data.find((row) => row.id === id)).toMatchObject({ isActive: true });
+    } finally {
+      await users.delete(ids);
+    }
+  });
+
   it('normalizes email and enforces uniqueness and avatar color', async () => {
     const repo = query.manager.getRepository(UsersEntity);
     const user = await repo.save(

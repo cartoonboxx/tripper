@@ -62,7 +62,6 @@
         </div>
       </form>
     </Card>
-    <AppSettings />
     <Card :class="style.settingsCard">
       <SectionHeader
         header="Смена пароля"
@@ -118,7 +117,7 @@
     <SectionHeader
       header="Категории"
       level="h2"
-      paragraph="Свои категории для расходов, мест и событий. Удаление категории не меняет сохранённые записи." />
+      paragraph="Удалённые категории исчезнут из вашего списка выбора. В сохранённых местах и расходах они останутся." />
     <section
       v-for="domain in categoryDomains"
       :key="domain.value">
@@ -126,19 +125,11 @@
         <SectionHeader
           :header="domain.label"
           level="h3" />
-        <div :class="style.categories">
-          <Badge
-            v-for="category in defaultCategories[domain.value]"
-            :key="category"
-            variant="neutral">
-            {{ category }}
-          </Badge>
-        </div>
         <ul
-          v-if="customCategories(domain.value).length"
-          :class="style.customCategories">
+          v-if="categoriesFor(domain.value).length"
+          :class="style.categories">
           <li
-            v-for="category in customCategories(domain.value)"
+            v-for="category in categoriesFor(domain.value)"
             :key="category.id">
             <span>{{ category.name }}</span>
             <Tooltip text="Удалить">
@@ -149,6 +140,7 @@
                 iconOnly
                 size="sm">
                 <PhTrash :size="16" />
+                <span :class="style.deleteLabel">Удалить</span>
               </Button>
             </Tooltip>
           </li>
@@ -343,23 +335,21 @@
 </template>
 <script lang="ts">
 import { deleteChanges } from '@/stores/offline'
-import AppSettings from './AppSettings.vue'
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import sharedStyle from '@/styles/shared.module.scss'
 import style from './SettingsPage.module.scss'
 import { defineComponent } from 'vue'
-import { categoryDomains, defaultCategories } from '@/data/categories.data'
+import { categoryDomains } from '@/data/categories.data'
 import type { Category, CategoryDomain } from '@/types/category.types'
 import { PhCaretDown, PhCheck, PhLockKey, PhSignOut, PhUser, PhTrash } from '@phosphor-icons/vue'
 import { useTravelStore } from '@/stores/travel'
-import { Card, Input, Button, Avatar, Modal, Badge } from '@/components/ui'
+import { Card, Input, Button, Avatar, Modal } from '@/components/ui'
 import apiModule, { type ApiResponse } from '@/api/apiModule.ts'
 import Tooltip from '@/components/ui/Tooltip/TooltipStyle.vue'
 
 export default defineComponent({
   name: 'SettingsPage',
   components: {
-    AppSettings,
     Tooltip,
     SectionHeader,
     PhCaretDown,
@@ -373,7 +363,6 @@ export default defineComponent({
     Button,
     Avatar,
     Modal,
-    Badge,
   },
   data() {
     return {
@@ -410,7 +399,6 @@ export default defineComponent({
       passwordSaving: false,
       deletingCategory: '',
       categoryDomains,
-      defaultCategories,
       categoryForms: {
         expenses: { name: '', error: '', saving: false },
         places: { name: '', error: '', saving: false },
@@ -600,9 +588,11 @@ export default defineComponent({
         this.profileSaving = false
       }
     },
-    customCategories(domain: CategoryDomain) {
+    categoriesFor(domain: CategoryDomain) {
       return this.store.categoryRecords.filter(
-        (category) => category.domain === domain && category.ownerId === this.store.userId,
+        (category) =>
+          category.domain === domain &&
+          (category.ownerId === null || category.ownerId === this.store.userId),
       )
     },
     async removeCategory(category: Category) {

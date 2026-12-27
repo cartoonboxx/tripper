@@ -127,8 +127,24 @@ describe('Place mutations', () => {
     expect(manager.findOne).not.toHaveBeenCalled();
   });
 
-  it.each([null, 'user-id'])('accepts an accessible category owned by %s', async (ownerId) => {
+  it('keeps an unchanged category when it is no longer available for selection', async () => {
     const { service, manager } = mutation();
+    manager.findOne.mockResolvedValue(null);
+    const place = await service.updatePlace('user-id', 'place-id', {
+      name: 'Updated',
+      categoryId: dto.categoryId,
+    });
+    expect(place).toMatchObject({ name: 'Updated', categoryId: dto.categoryId });
+    expect(manager.findOne).not.toHaveBeenCalled();
+  });
+
+  it.each([null, 'user-id'])('accepts an accessible category owned by %s', async (ownerId) => {
+    const { service, manager } = mutation({
+      id: 'place-id',
+      ownerId: 'user-id',
+      ...dto,
+      categoryId: null,
+    });
     manager.findOne.mockResolvedValue({ ownerId });
     await service.updatePlace('user-id', 'place-id', { categoryId: dto.categoryId });
     expect(manager.findOne).toHaveBeenCalledWith(CategoriesEntity, {
@@ -140,7 +156,12 @@ describe('Place mutations', () => {
   it.each([null, { ownerId: 'other-user' }])(
     'rejects inaccessible category %j',
     async (category) => {
-      const { service, manager, repo } = mutation();
+      const { service, manager, repo } = mutation({
+        id: 'place-id',
+        ownerId: 'user-id',
+        ...dto,
+        categoryId: null,
+      });
       manager.findOne.mockResolvedValue(category);
       await expect(
         service.updatePlace('user-id', 'place-id', { categoryId: dto.categoryId }),

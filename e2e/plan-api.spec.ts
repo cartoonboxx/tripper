@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 for (const width of [1440, 390]) {
   test(`plan API creates, edits, reorders and deletes events at ${width}px`, async ({
@@ -120,7 +120,7 @@ for (const width of [1440, 390]) {
     await dialog.getByRole('button', { name: 'Добавить', exact: true }).click()
     const cards = page.locator('article')
     await expect(cards).toHaveCount(2)
-    await cards.first().locator('button').nth(1).click()
+    await clickEventAction(page, 'edit')
     await dialog.getByLabel(/^Название/).fill('Музей и выставка')
     await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
     await expect(dialog).toHaveCount(0)
@@ -157,7 +157,8 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Рассчитать стоимость', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Обновить расчёт', exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
-    await cards.first().locator('button').nth(2).click()
+    await expect(dialog).toHaveCount(0)
+    await clickEventAction(page, 'delete')
     await dialog.getByRole('button', { name: 'Удалить', exact: true }).click()
     await expect(dialog.getByText('Не удалось удалить', { exact: true })).toBeVisible()
     await expect(cards).toHaveCount(2)
@@ -179,4 +180,17 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole('button', { name: 'Добавить событие', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Изменить', exact: true })).toHaveCount(0)
   })
+}
+
+async function clickEventAction(page: Page, action: 'edit' | 'delete') {
+  const card = page.getByRole('article').first()
+  const button = card.locator('button').nth(action === 'edit' ? 1 : 2)
+  if (await button.isVisible()) {
+    await button.click()
+    return
+  }
+  await card.click({ position: { x: 8, y: 8 } })
+  const footer = page.getByRole('dialog').locator('footer')
+  if (action === 'edit') await footer.getByRole('button', { name: 'Редактировать' }).click()
+  else await footer.getByRole('button').last().click()
 }

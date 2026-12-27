@@ -160,13 +160,15 @@
   }
 }
 
-.categories {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+.deleteLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
-.customCategories {
+.categories {
   list-style: none;
   padding: 0;
   margin: var(--space-5) 0 0;
@@ -215,14 +217,5 @@
   input {
     min-width: 0;
     max-width: 100%;
-  }
-}
-
-.appActions {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-4);
-  p {
-    margin: 0;
   }
 }

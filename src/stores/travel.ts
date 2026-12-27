@@ -268,7 +268,11 @@ export const useTravelStore = defineStore('travel', {
     },
     async deleteCategory(id: string): Promise<void> {
       const category = this.categoryRecords.find((item) => item.id === id)
-      if (!category || category.ownerId !== this.userId)
+      if (
+        !category ||
+        !this.userId ||
+        (category.ownerId !== null && category.ownerId !== this.userId)
+      )
         throw new Error('Можно удалять только свои категории.')
       const userId = this.userId
       await apiModule.delete(`categories/${encodeURIComponent(id)}`, { notify: false })
@@ -297,11 +301,15 @@ export const useTravelStore = defineStore('travel', {
       }
       if (this.userId !== userId) throw new Error('Аккаунт изменился. Откройте места заново.')
       const row = response
+      const index = this.places.findIndex((place) => place.id === row.id)
+      const previous = this.places[index]
       const place: Place = {
+        categoryId: row.categoryId,
         id: row.id,
         name: row.name,
         category:
           this.categoryRecords.find((category) => category.id === row.categoryId)?.name ??
+          (previous?.categoryId === row.categoryId ? previous?.category : undefined) ??
           'Без категории',
         address: row.address,
         description: row.description,
@@ -310,7 +318,6 @@ export const useTravelStore = defineStore('travel', {
           ? { coordinates: { latitude: Number(row.latitude), longitude: Number(row.longitude) } }
           : {}),
       }
-      const index = this.places.findIndex((item) => item.id === place.id)
       if (index === -1) {
         this.places.push(place)
       } else {

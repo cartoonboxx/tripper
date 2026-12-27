@@ -110,24 +110,23 @@
         <p
           v-if="canReorder"
           :class="style.reorderHint">
-          Зажмите пункт мышью или значок слева пальцем и перетащите на нужное место.
+          Зажмите пункт и перетащите его на нужное место.
         </p>
-        <TransitionGroup
-          tag="div"
-          :move-class="style.itemMove">
+        <div ref="dragList">
           <div
             v-for="item in displayedItems"
             :key="item.id"
-            :class="[style.itemSlot, draggedItemId === item.id && style.isPlaceholder]"
-            :style="draggedItemId === item.id ? { height: `${dragHeight}px` } : undefined">
+            :class="[dragStyle.slot, draggedCardId === item.id && dragStyle.placeholder]"
+            :style="draggedCardId === item.id ? { height: `${dragHeight}px` } : undefined">
             <div
               :class="[
                 style.checklistItem,
-                canReorder && style.isMovable,
-                draggedItemId === item.id && style.isDragging,
+                canReorder && dragStyle.movable,
+                draggedCardId === item.id && dragStyle.dragging,
               ]"
-              :style="draggedItemId === item.id ? draggedCardStyle : undefined"
+              :style="draggedCardId === item.id ? draggedCardStyle : undefined"
               :ref="(element) => setItemCard(item.id, element)"
+              @touchmove="preventDragScroll"
               @pointerdown="holdItem($event, item.id)"
               @dragstart.prevent
               @click.capture="suppressDragClick">
@@ -142,7 +141,7 @@
               </button>
               <Checkbox
                 :model-value="item.checked"
-                :disabled="busy || !canManage || !!draggedItemId"
+                :disabled="busy || !canManage || !!draggedCardId"
                 @update:model-value="toggleItem(item, $event)"
                 :label="item.title" />
               <Button
@@ -150,11 +149,13 @@
                 variant="ghost"
                 icon-only
                 :disabled="busy"
+                @pointerdown.stop
                 @click="startEdit(item)">
                 <PhPencilSimple :size="16" />
               </Button>
               <Button
                 :disabled="busy"
+                @pointerdown.stop
                 @click="removeItem(item)"
                 v-if="!attachedOnly && canManage"
                 variant="ghost"
@@ -163,7 +164,7 @@
               </Button>
             </div>
           </div>
-        </TransitionGroup>
+        </div>
         <p
           v-if="!active.items.length"
           :class="[style.checklistsDetail1, sharedStyle.subtle]">
@@ -449,7 +450,7 @@
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import sharedStyle from '@/styles/shared.module.scss'
 import style from './ChecklistsPage.module.scss'
-import { defineComponent, markRaw, type CSSProperties } from 'vue'
+import { defineComponent, markRaw } from 'vue'
 import {
   PhChecks,
   PhDotsSixVertical,
@@ -463,6 +464,7 @@ import {
 } from '@phosphor-icons/vue'
 import { Button, Tab, Checkbox, Input, Modal, Select, EmptyState } from '@/components/ui'
 import type { ChecklistItem } from '@/types/trip.types'
+import cardDrag from '@/mixins/cardDrag'
 import tripContext from '@/mixins/tripContext'
 
 export default defineComponent({
@@ -485,7 +487,7 @@ export default defineComponent({
     Select,
     EmptyState,
   },
-  mixins: [tripContext],
+  mixins: [tripContext, cardDrag],
   props: { attachedOnly: Boolean },
   data() {
     return {
@@ -496,23 +498,7 @@ export default defineComponent({
       reordering: false,
       error: '',
       formError: '',
-      heldCard: null as HTMLElement | null,
       itemCards: markRaw(new Map<string, HTMLElement>()),
-      heldItemId: '',
-      draggedItemId: '',
-      previewIds: [] as string[],
-      dragWidth: 0,
-      dragHeight: 0,
-      dragOffsetX: 0,
-      dragOffsetY: 0,
-      pointerId: null as number | null,
-      suppressClickUntil: 0,
-      dragX: 0,
-      dragY: 0,
-      pressX: 0,
-      pressY: 0,
-      pressTimer: null as ReturnType<typeof setTimeout> | null,
-      scrollFrame: null as number | null,
       creating: false,
       attaching: false,
       sourceChecklist: '',
@@ -545,15 +531,6 @@ export default defineComponent({
       return this.previewIds
         .map((id) => byId.get(id))
         .filter((item): item is ChecklistItem => !!item)
-    },
-    draggedCardStyle(): CSSProperties | undefined {
-      if (!this.draggedItemId) return undefined
-      return {
-        width: `${this.dragWidth}px`,
-        height: `${this.dragHeight}px`,
-        left: `${this.dragX - this.dragOffsetX}px`,
-        top: `${this.dragY - this.dragOffsetY}px`,
-      }
     },
     canAttach() {
       return Boolean(this.tripId && this.canManage && !this.attachedOnly && !this.trip?.archived)
@@ -601,9 +578,6 @@ export default defineComponent({
     },
   },
 
-  beforeUnmount() {
-    this.cancelDrag()
-  },
   watch: {
     'active.id'() {
       this.cancelDrag()
@@ -611,7 +585,7 @@ export default defineComponent({
       this.error = ''
     },
     itemIds() {
-      if (this.heldItemId) this.cancelDrag()
+      if (this.heldCardId) this.cancelDrag()
     },
     tripId() {
       this.cancelDrag()
@@ -770,7 +744,7 @@ export default defineComponent({
       }
     },
     async toggleItem(item: ChecklistItem, checked: boolean) {
-      if (!this.active || !this.canManage || this.busy || this.draggedItemId) return
+      if (!this.active || !this.canManage || this.busy || this.draggedCardId) return
       this.saving = true
       this.error = ''
       const previous = item.checked
@@ -801,101 +775,8 @@ export default defineComponent({
       else this.itemCards.delete(id)
     },
     holdItem(event: PointerEvent, id: string) {
-      if (!this.canReorder || this.busy || event.button !== 0 || !event.isPrimary) return
-      const target = event.target as HTMLElement
-      const handle = target.closest(`.${style.dragHandle}`)
-      if (event.pointerType !== 'mouse' && !handle) return
-      if (!handle && target.closest('button, input')) return
-      this.cancelDrag()
-      this.heldItemId = id
-      this.heldCard = markRaw(event.currentTarget as HTMLElement)
-      this.pointerId = event.pointerId
-      this.pressX = this.dragX = event.clientX
-      this.pressY = this.dragY = event.clientY
-      window.addEventListener('pointermove', this.moveDrag, { passive: false })
-      window.addEventListener('pointerup', this.finishDrag)
-      window.addEventListener('pointercancel', this.cancelDrag)
-      window.addEventListener('keydown', this.dragKeydown)
-      window.addEventListener('blur', this.cancelDrag)
-      if (handle && event.pointerType === 'mouse') this.startDrag()
-      else this.pressTimer = setTimeout(this.startDrag, 250)
-    },
-    startDrag() {
-      if (!this.heldCard || !this.heldItemId || this.busy) return
-      const rect = this.heldCard.getBoundingClientRect()
-      this.dragWidth = rect.width
-      this.dragHeight = rect.height
-      this.dragOffsetX = this.pressX - rect.left
-      this.dragOffsetY = this.pressY - rect.top
-      this.previewIds = [...this.itemIds]
-      this.draggedItemId = this.heldItemId
-      this.suppressClickUntil = Date.now() + 500
-      window.getSelection()?.removeAllRanges()
-      this.scrollFrame = requestAnimationFrame(this.scrollDrag)
-    },
-    moveDrag(event: PointerEvent) {
-      if (event.pointerId !== this.pointerId) return
-      if (!this.draggedItemId) {
-        if (Math.hypot(event.clientX - this.pressX, event.clientY - this.pressY) > 8)
-          this.cancelDrag()
-        return
-      }
-      event.preventDefault()
-      this.dragX = event.clientX
-      this.dragY = event.clientY
-      this.updateDragOrder()
-    },
-    updateDragOrder() {
-      const slots = (this.$el as HTMLElement).querySelectorAll(`.${style.itemSlot}`)
-      let target = 0
-      for (let index = 0; index < slots.length; index++) {
-        if (this.previewIds[index] === this.draggedItemId) continue
-        const rect = slots[index]!.getBoundingClientRect()
-        if (this.dragY > rect.top + rect.height / 2) target++
-      }
-      const ids = this.previewIds.filter((id) => id !== this.draggedItemId)
-      ids.splice(target, 0, this.draggedItemId)
-      this.previewIds = ids
-    },
-    scrollDrag() {
-      if (!this.draggedItemId) return
-      if (this.dragY < 90) window.scrollBy(0, -12)
-      else if (this.dragY > window.innerHeight - 90) window.scrollBy(0, 12)
-      this.updateDragOrder()
-      this.scrollFrame = requestAnimationFrame(this.scrollDrag)
-    },
-    suppressDragClick(event: MouseEvent) {
-      if (Date.now() < this.suppressClickUntil) {
-        event.preventDefault()
-        event.stopPropagation()
-      }
-    },
-    dragKeydown(event: KeyboardEvent) {
-      if (event.key === 'Escape') this.cancelDrag()
-    },
-    cancelDrag() {
-      if (this.pressTimer) clearTimeout(this.pressTimer)
-      if (this.scrollFrame !== null) cancelAnimationFrame(this.scrollFrame)
-      if (this.draggedItemId) this.suppressClickUntil = Date.now() + 500
-      this.pressTimer = null
-      this.scrollFrame = null
-      this.heldItemId = ''
-      this.draggedItemId = ''
-      this.heldCard = null
-      this.pointerId = null
-      this.previewIds = []
-      window.removeEventListener('pointermove', this.moveDrag)
-      window.removeEventListener('pointerup', this.finishDrag)
-      window.removeEventListener('pointercancel', this.cancelDrag)
-      window.removeEventListener('keydown', this.dragKeydown)
-      window.removeEventListener('blur', this.cancelDrag)
-    },
-    async finishDrag(event: PointerEvent) {
-      if (event.pointerId !== this.pointerId) return
-      const ids = [...this.previewIds]
-      const changed = this.draggedItemId && ids.some((id, index) => id !== this.itemIds[index])
-      this.cancelDrag()
-      if (changed) await this.saveOrder(ids)
+      if (!this.canReorder || this.busy) return
+      this.holdCard(event, id, this.itemIds, this.saveOrder)
     },
     async moveItemByKeyboard(event: KeyboardEvent, id: string) {
       if (!this.canReorder || this.busy || !['ArrowUp', 'ArrowDown'].includes(event.key)) return

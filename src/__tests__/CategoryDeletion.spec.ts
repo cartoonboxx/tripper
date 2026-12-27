@@ -27,15 +27,17 @@ it('deletes own categories only after server success and preserves saved place l
   expect(store.places[0]?.category).toBe('Своя')
 })
 
-it('does not send deletion requests for default or foreign categories', async () => {
+it('removes defaults through the API and refuses foreign categories', async () => {
   const store = useTravelStore()
   store.userId = 'user'
   store.categoryRecords = [
     { id: 'default', ownerId: null, domain: 'places', name: 'Общая' },
     { id: 'foreign', ownerId: 'other', domain: 'places', name: 'Чужая' },
   ]
-  const remove = vi.spyOn(apiModule, 'delete')
-  await expect(store.deleteCategory('default')).rejects.toThrow('только свои')
+  const remove = vi.spyOn(apiModule, 'delete').mockResolvedValue(undefined)
+  await store.deleteCategory('default')
+  expect(remove).toHaveBeenCalledWith('categories/default', { notify: false })
+  expect(store.categoryRecords.map((row) => row.id)).toEqual(['foreign'])
   await expect(store.deleteCategory('foreign')).rejects.toThrow('только свои')
-  expect(remove).not.toHaveBeenCalled()
+  expect(remove).toHaveBeenCalledTimes(1)
 })

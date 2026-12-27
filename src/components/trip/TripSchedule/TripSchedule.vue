@@ -60,74 +60,29 @@
       <div
         v-if="events.length"
         :class="style.eventList">
-        <div :class="style.eventList">
+        <div
+          ref="dragList"
+          :class="style.eventList">
           <div
             v-for="event in displayedEvents"
             :key="event.id"
-            :class="[style.eventSlot, draggedEventId === event.id && style.isPlaceholder]"
-            :style="draggedEventId === event.id ? { height: `${dragHeight}px` } : undefined">
-            <article
+            :class="[dragStyle.slot, draggedCardId === event.id && dragStyle.placeholder]"
+            :style="draggedCardId === event.id ? { height: `${dragHeight}px` } : undefined">
+            <EventCard
+              :event="event"
+              :can-edit="canEdit"
               :class="[
-                style.eventCard,
-                canEdit && events.length > 1 && style.isMovable,
-                draggedEventId === event.id && style.isDragging,
+                canEdit && events.length > 1 && dragStyle.movable,
+                draggedCardId === event.id && dragStyle.dragging,
               ]"
-              :style="draggedEventId === event.id ? draggedCardStyle : undefined"
+              :reordering="reordering"
+              :style="draggedCardId === event.id ? draggedCardStyle : undefined"
               @touchmove="preventDragScroll"
               @pointerdown="holdEvent($event, event.id)"
-              @dragstart.prevent
-              @click.capture="suppressDragClick">
-              <div :class="style.eventTime">
-                <strong>{{ event.start }}</strong>
-                <span>{{ event.end }}</span>
-                <small v-if="event.endDay && event.endDay !== event.day">
-                  {{ shortDate(event.endDay) }}
-                </small>
-                <span :class="style.timeDot" />
-              </div>
-              <button
-                @click="detail = event"
-                :class="style.eventDetailsButton">
-                <img
-                  v-if="store.imageForEvent(event)"
-                  :src="store.imageForEvent(event)"
-                  :alt="event.title" />
-                <div>
-                  <Badge
-                    v-if="store.placeForEvent(event)?.category"
-                    variant="neutral">
-                    {{ store.placeForEvent(event)?.category }}
-                  </Badge>
-                  <h3>{{ event.title }}</h3>
-                  <p>
-                    <PhMapPin :size="16" />
-                    {{ event.place || 'Место не указано' }}
-                  </p>
-                </div>
-              </button>
-              <div
-                v-if="canEdit"
-                :class="style.eventActions">
-                <Tooltip text="Изменить">
-                  <Button
-                    variant="ghost"
-                    :disabled="reordering"
-                    iconOnly
-                    @click="edit(event)">
-                    <PhPencilSimple :size="16" />
-                  </Button>
-                </Tooltip>
-                <Tooltip text="Удалить">
-                  <Button
-                    variant="ghost"
-                    :disabled="reordering"
-                    iconOnly
-                    @click="deleting = event">
-                    <PhTrash :size="16" />
-                  </Button>
-                </Tooltip>
-              </div>
-            </article>
+              @click.capture="suppressDragClick"
+              @open="detail = event"
+              @edit="edit(event)"
+              @delete="deleting = event" />
           </div>
         </div>
         <div :class="style.scheduleEnd">
@@ -265,7 +220,7 @@
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import sharedStyle from '@/styles/shared.module.scss'
 import style from './TripSchedule.module.scss'
-import { defineComponent, markRaw, type CSSProperties } from 'vue'
+import { defineComponent, markRaw } from 'vue'
 import {
   PhCalendarDots,
   PhClock,
@@ -278,19 +233,20 @@ import {
 } from '@phosphor-icons/vue'
 import { tripDays, shortDate, localToday } from '@/composables/format'
 import { Button, Tab, EmptyState, Badge, Drawer, Modal } from '@/components/ui'
+import EventCard from '@/components/trip/EventCard/EventCard.vue'
 import EventForm from '@/components/trip/EventForm/EventForm.vue'
 import PlaceMap from '@/components/PlaceMap/PlaceMap.vue'
 import TodayWeather from '@/components/trip/TodayWeather/TodayWeather.vue'
 import ChecklistsComponent from '@/pages/Checklists/ChecklistsPage.vue'
 import type { PlanEvent } from '@/types/trip.types'
+import cardDrag from '@/mixins/cardDrag'
 import tripContext from '@/mixins/tripContext'
 import TripAnalysis from '@/components/trip/TripAnalysis/TripAnalysis.vue'
-import Tooltip from '@/components/ui/Tooltip/TooltipStyle.vue'
 
 export default defineComponent({
   name: 'TripSchedule',
   components: {
-    Tooltip,
+    EventCard,
     TripAnalysis,
     SectionHeader,
     TodayWeather,
@@ -311,7 +267,7 @@ export default defineComponent({
     EventForm,
     PlaceMap,
   },
-  mixins: [tripContext],
+  mixins: [tripContext, cardDrag],
   props: { today: { type: Boolean, default: false } },
   data() {
     return {
@@ -322,21 +278,6 @@ export default defineComponent({
       deleteError: '',
       deletingEvent: false,
       reordering: false,
-      heldEventId: '',
-      draggedEventId: '',
-      previewIds: [] as string[],
-      heldCard: null as HTMLElement | null,
-      pointerId: null as number | null,
-      pressTimer: undefined as ReturnType<typeof setTimeout> | undefined,
-      pressX: 0,
-      pressY: 0,
-      dragX: 0,
-      dragY: 0,
-      dragOffsetX: 0,
-      dragOffsetY: 0,
-      dragWidth: 0,
-      dragHeight: 0,
-      suppressClickUntil: 0,
       creating: false,
       editing: undefined as PlanEvent | undefined,
       detail: undefined as PlanEvent | undefined,
@@ -350,14 +291,6 @@ export default defineComponent({
       return this.previewIds
         .map((id) => this.events.find((event) => event.id === id))
         .filter((event): event is PlanEvent => !!event)
-    },
-    draggedCardStyle(): CSSProperties {
-      return {
-        width: `${this.dragWidth}px`,
-        height: `${this.dragHeight}px`,
-        left: `${this.dragX - this.dragOffsetX}px`,
-        top: `${this.dragY - this.dragOffsetY}px`,
-      }
     },
     detailPlace() {
       return this.detail ? this.store.placeForEvent(this.detail) : undefined
@@ -423,95 +356,16 @@ export default defineComponent({
       }
     },
     holdEvent(event: PointerEvent, id: string) {
-      if (
-        !this.canEdit ||
-        this.reordering ||
-        this.events.length < 2 ||
-        event.button !== 0 ||
-        !event.isPrimary
+      if (!this.canEdit || this.reordering) return
+      this.holdCard(
+        event,
+        id,
+        this.events.map((item) => item.id),
+        this.saveOrder,
       )
-        return
-      const target = event.target as HTMLElement
-      if (target.closest(`.${style.eventActions}`)) return
-      this.cancelDrag()
-      this.heldEventId = id
-      this.heldCard = markRaw(event.currentTarget as HTMLElement)
-      this.pointerId = event.pointerId
-      this.pressX = this.dragX = event.clientX
-      this.pressY = this.dragY = event.clientY
-      window.addEventListener('pointermove', this.moveDrag, { passive: false })
-      window.addEventListener('pointerup', this.finishDrag)
-      window.addEventListener('pointercancel', this.cancelDrag)
-      window.addEventListener('keydown', this.dragKeydown)
-      window.addEventListener('blur', this.cancelDrag)
-      this.pressTimer = setTimeout(this.startDrag, 250)
     },
-    startDrag() {
-      if (!this.heldCard || !this.heldEventId) return
-      const rect = this.heldCard.getBoundingClientRect()
-      this.dragWidth = rect.width
-      this.dragHeight = rect.height
-      this.dragOffsetX = this.pressX - rect.left
-      this.dragOffsetY = this.pressY - rect.top
-      this.previewIds = this.events.map((event) => event.id)
-      this.draggedEventId = this.heldEventId
-      this.suppressClickUntil = Date.now() + 500
-      window.getSelection()?.removeAllRanges()
-    },
-    preventDragScroll(event: TouchEvent) {
-      if (this.draggedEventId && event.cancelable) event.preventDefault()
-    },
-    moveDrag(event: PointerEvent) {
-      if (event.pointerId !== this.pointerId) return
-      if (!this.draggedEventId) {
-        if (Math.hypot(event.clientX - this.pressX, event.clientY - this.pressY) > 8)
-          this.cancelDrag()
-        return
-      }
-      event.preventDefault()
-      this.dragX = event.clientX
-      this.dragY = event.clientY
-      const slots = (this.$el as HTMLElement).querySelectorAll(`.${style.eventSlot}`)
-      let target = 0
-      for (let index = 0; index < slots.length; index++) {
-        if (this.previewIds[index] === this.draggedEventId) continue
-        const rect = slots[index]!.getBoundingClientRect()
-        if (event.clientY > rect.top + rect.height / 2) target++
-      }
-      const ids = this.previewIds.filter((id) => id !== this.draggedEventId)
-      ids.splice(target, 0, this.draggedEventId)
-      this.previewIds = ids
-    },
-    suppressDragClick(event: MouseEvent) {
-      if ((event.target as HTMLElement).closest(`.${style.eventActions}`)) return
-      if (Date.now() < this.suppressClickUntil) {
-        event.preventDefault()
-        event.stopPropagation()
-      }
-    },
-    dragKeydown(event: KeyboardEvent) {
-      if (event.key === 'Escape') this.cancelDrag()
-    },
-    cancelDrag() {
-      clearTimeout(this.pressTimer)
-      if (this.draggedEventId) this.suppressClickUntil = Date.now() + 500
-      this.heldEventId = ''
-      this.draggedEventId = ''
-      this.heldCard = null
-      this.pointerId = null
-      this.previewIds = []
-      window.removeEventListener('pointermove', this.moveDrag)
-      window.removeEventListener('pointerup', this.finishDrag)
-      window.removeEventListener('pointercancel', this.cancelDrag)
-      window.removeEventListener('keydown', this.dragKeydown)
-      window.removeEventListener('blur', this.cancelDrag)
-    },
-    async finishDrag(event: PointerEvent) {
-      if (event.pointerId !== this.pointerId) return
-      const ids = [...this.previewIds]
-      const changed = this.draggedEventId && ids.some((id, index) => id !== this.events[index]?.id)
-      this.cancelDrag()
-      if (!changed || !this.canEdit) return
+    async saveOrder(ids: string[]) {
+      if (!this.canEdit || this.reordering) return
       this.previewIds = ids
       this.reordering = true
       this.error = ''
@@ -541,9 +395,6 @@ export default defineComponent({
       this.creating = true
       this.detail = undefined
     },
-  },
-  beforeUnmount() {
-    this.cancelDrag()
   },
   watch: {
     selectedDay() {

@@ -116,6 +116,11 @@
           :disabled="saving"
           label="Категория"
           :options="placeCategories" />
+        <p
+          v-if="!placeCategories.length"
+          :class="sharedStyle.subtle">
+          Чтобы сохранить место, добавьте категорию мест в настройках.
+        </p>
         <Input
           v-model="form.address"
           :disabled="saving"
@@ -161,7 +166,7 @@
           </Button>
           <Button
             type="submit"
-            :disabled="saving || imageLoading">
+            :disabled="saving || imageLoading || !placeCategories.length">
             Сохранить
           </Button>
         </div>
@@ -392,7 +397,11 @@ export default defineComponent({
       const category = this.store.categoryRecords.find(
         (item) => item.domain === 'places' && item.name === this.form.category,
       )
-      if (!this.form.name.trim() || !category) {
+      let categoryId = category?.id
+      if (this.editing?.category === this.form.category && this.editing.categoryId) {
+        categoryId = this.editing.categoryId
+      }
+      if (!this.form.name.trim() || !categoryId) {
         this.saveError = 'Укажите название и выберите доступную категорию.'
         return
       }
@@ -406,7 +415,7 @@ export default defineComponent({
         await this.store.savePlace(
           {
             name: this.form.name.trim(),
-            categoryId: category.id,
+            categoryId,
             address: this.form.address.trim(),
             latitude: String(coordinates.latitude),
             longitude: String(coordinates.longitude),

@@ -82,7 +82,7 @@ export function mapEvent(event: ApiEvent): PlanEvent {
 export async function fetchTravelData(signal: AbortSignal) {
   const [tripRows, categoryRows, placeRows, personalChecklists] = await Promise.all([
     allPages<ApiTrip>('trips', signal),
-    allPages<ApiCategory>('categories', signal),
+    allPages<ApiCategory>('categories', signal, { includeHidden: 'true' }),
     allPages<ApiPlace>('places', signal),
     allPages<ApiChecklist>('checklists', signal),
   ])
@@ -101,17 +101,19 @@ export async function fetchTravelData(signal: AbortSignal) {
   const categoryName = (id: string | null) =>
     categoryRows.find((row) => row.id === id)?.name ?? 'Без категории'
   const categories: Categories = { expenses: [], places: [] }
-  for (const row of categoryRows) {
+  const categoryRecords = categoryRows.filter((row) => row.isActive !== false)
+  for (const row of categoryRecords) {
     if (!categories[row.domain].includes(row.name)) categories[row.domain].push(row.name)
   }
   const trips = tripRows.map(mapTrip)
   return {
     trips,
     categories,
-    categoryRecords: categoryRows,
+    categoryRecords,
     places: placeRows.map((row) => ({
       id: row.id,
       name: row.name,
+      categoryId: row.categoryId,
       category: categoryName(row.categoryId),
       address: row.address,
       description: row.description,

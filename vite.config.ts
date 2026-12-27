@@ -39,7 +39,6 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
-        importScripts: ['/push.js'],
         globPatterns: ['**/*.{js,css,html,woff2,ttf,svg,png,jpg,webp}'],
         navigateFallbackDenylist: [/^\/(api|photos)\//],
         maximumFileSizeToCacheInBytes: 5000000,

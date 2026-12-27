@@ -8,6 +8,7 @@ Table users {
   name varchar(160) [not null]
   email varchar(254) [not null]
   password_hash text [not null]
+  hidden_category_ids uuid[] [not null, default: '{}']
   avatar_color varchar(7) [not null, default: '#376B59']
 
   indexes {

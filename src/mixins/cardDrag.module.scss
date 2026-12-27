@@ -1,0 +1,25 @@
+.slot {
+  min-width: 0;
+
+  &.placeholder {
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-4);
+  }
+
+  .movable {
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .dragging {
+    position: fixed;
+    z-index: 100;
+    pointer-events: none;
+    cursor: grabbing;
+    background: var(--surface);
+    border-radius: var(--radius-3);
+    box-shadow: var(--shadow);
+  }
+}

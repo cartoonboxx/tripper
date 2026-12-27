@@ -1176,6 +1176,13 @@ export const endpoints: ApiEndpoint[] = [
     responseSchema: 'CategoryList',
     query: [
       {
+        name: 'includeHidden',
+        in: 'query',
+        description:
+          'Включить скрытые базовые и удалённые личные категории для отображения старых записей. У них isActive=false.',
+        schema: { type: 'boolean' },
+      },
+      {
         name: 'domain',
         in: 'query',
         description: 'Раздел',
@@ -1250,10 +1257,10 @@ export const endpoints: ApiEndpoint[] = [
     group: '/categories',
     method: 'DELETE',
     path: '/categories/{categoryId}',
-    summary: 'Скрыть свою категорию',
+    summary: 'Удалить категорию из своего списка',
     description:
-      'Soft delete: is_active=false. Уже сохранённые места и расходы сохраняют название категории. Системную категорию удалить нельзя.',
-    access: 'Владелец пользовательской категории',
+      'Личная категория становится неактивной. Базовая скрывается только для текущего пользователя. Сохранённые места и расходы сохраняют название категории.',
+    access: 'Авторизованный пользователь для базовых категорий, владелец для личных',
     status: 204,
   },
   {
@@ -1523,6 +1530,12 @@ export const tables: OrmTable[] = [
         description: 'Хеш пароля; select:false, в API не выдаётся',
       },
       {
+        name: 'hidden_category_ids',
+        type: 'uuid[]',
+        constraint: "NOT NULL DEFAULT '{}'",
+        description: 'Базовые категории, скрытые этим пользователем',
+      },
+      {
         name: 'avatar_color',
         type: 'character varying(7)',
         constraint: "NOT NULL DEFAULT '#376B59'",
@@ -1574,18 +1587,6 @@ export const tables: OrmTable[] = [
         type: 'TIMESTAMP WITH TIME ZONE',
         constraint: '',
         description: 'Дата отзыва; NULL для неотозванной записи',
-      },
-      {
-        name: 'push_subscription',
-        type: 'jsonb',
-        constraint: '',
-        description: 'Подписка Web Push текущего устройства',
-      },
-      {
-        name: 'push_sent_on',
-        type: 'date',
-        constraint: '',
-        description: 'Последний день отправки напоминания по UTC',
       },
     ],
     constraints: [

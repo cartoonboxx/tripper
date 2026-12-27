@@ -3,30 +3,6 @@ import type { CurrentApiRoute } from './ApiDocs.types'
 // Route paths and status codes checked against the current NestJS controllers.
 export const currentRoutes: CurrentApiRoute[] = [
   {
-    method: 'DELETE',
-    path: '/push',
-    status: 204,
-    source: 'api/src/sessions/push.controller.ts',
-    handler: 'unsubscribe',
-    description: 'Отключает напоминания для текущей сессии. Требуется CSRF.',
-  },
-  {
-    method: 'PUT',
-    path: '/push',
-    status: 204,
-    source: 'api/src/sessions/push.controller.ts',
-    handler: 'subscribe',
-    description: 'Сохраняет endpoint и ключи Web Push для напоминаний о поездках. Требуется CSRF.',
-  },
-  {
-    method: 'GET',
-    path: '/push',
-    status: 200,
-    source: 'api/src/sessions/push.controller.ts',
-    handler: 'settings',
-    description: 'Возвращает публичный ключ VAPID и состояние подписки текущей сессии.',
-  },
-  {
     method: 'GET',
     path: '/transfer',
     status: 200,

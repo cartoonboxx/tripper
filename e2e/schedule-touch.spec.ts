@@ -104,3 +104,18 @@ test('holding the end time icon does not select it and tapping opens the clock',
   await icon.tap()
   await expect(page.getByRole('button', { name: 'Готово', exact: true })).toBeVisible()
 })
+
+test('tapping the time or padding opens the event drawer', async ({ page }) => {
+  const card = page.getByRole('article').first()
+  const drawer = page.getByRole('dialog')
+  const time = card.getByText('10:00 – 11:00', { exact: true })
+  const place = card.getByText('Место не указано')
+  await expect(time).toBeVisible()
+  expect((await time.boundingBox())!.y).toBeGreaterThan((await place.boundingBox())!.y)
+  await time.tap()
+  await expect(drawer.getByRole('heading', { name: 'Первое событие' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  await card.tap({ position: { x: 8, y: 8 } })
+  await expect(drawer.getByText('Детали и заметки')).toBeVisible()
+})

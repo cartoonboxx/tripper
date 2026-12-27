@@ -7,6 +7,10 @@ export class GetCategoriesQueryDto {
   @IsIn(['places', 'expenses'])
   domain?: CategoryDomain;
 
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['true', 'false'])
+  includeHidden?: string;
+
   @Type(() => Number)
   @IsInt()
   @Min(1)

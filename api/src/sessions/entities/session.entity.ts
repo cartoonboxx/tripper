@@ -1,4 +1,3 @@
-import type { PushSubscription } from 'web-push';
 import type { Relation } from 'typeorm';
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { UsersEntity } from '../../users/entities/users.entity.js';
@@ -47,10 +46,4 @@ export class SessionsEntity {
     nullable: true,
   })
   revokedAt: Date | null;
-
-  @Column({ name: 'push_subscription', type: 'jsonb', nullable: true })
-  pushSubscription: PushSubscription | null;
-
-  @Column({ name: 'push_sent_on', type: 'date', nullable: true })
-  pushSentOn: string | null;
 }

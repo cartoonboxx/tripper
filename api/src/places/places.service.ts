@@ -100,7 +100,7 @@ export class PlacesService {
       });
       if (!place) throw new NotFoundException('Место не найдено');
 
-      if (dto.categoryId !== undefined) {
+      if (dto.categoryId !== undefined && dto.categoryId !== place.categoryId) {
         const category = await manager.findOne(CategoriesEntity, {
           where: { id: dto.categoryId, domain: 'places', isActive: true },
           lock: { mode: 'pessimistic_read' },
@@ -108,11 +108,11 @@ export class PlacesService {
         if (!category || (category.ownerId !== null && category.ownerId !== userId)) {
           throw new NotFoundException('Категория не найдена');
         }
+        place.categoryId = dto.categoryId;
       }
 
       if (dto.photo !== undefined) place.photo = dto.photo;
       if (dto.name !== undefined) place.name = dto.name;
-      if (dto.categoryId !== undefined) place.categoryId = dto.categoryId;
       if (dto.address !== undefined) place.address = dto.address;
       if (dto.latitude !== undefined) place.latitude = dto.latitude;
       if (dto.longitude !== undefined) place.longitude = dto.longitude;

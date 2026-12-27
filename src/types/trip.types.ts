@@ -31,6 +31,7 @@ export interface PlaceCoordinates {
   longitude: number
 }
 export interface Place {
+  categoryId?: string | null
   id: string
   name: string
   category: string

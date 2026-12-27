@@ -22,14 +22,14 @@ beforeEach(() => {
   vi.resetAllMocks()
 })
 
-function mockCollections() {
+function mockCollections(hidden = false) {
   vi.mocked(apiModule.get).mockImplementation(async (path, options) => {
     const cursor = options?.params?.cursor
     const data: Record<string, unknown[]> = {
       trips: [trip],
       categories: [
-        { id: 'food', name: 'Еда', domain: 'expenses' },
-        { id: 'museum', name: 'Музеи', domain: 'places' },
+        { id: 'food', name: 'Еда', domain: 'expenses', isActive: !hidden },
+        { id: 'museum', name: 'Музеи', domain: 'places', isActive: !hidden },
       ],
       places: [
         {
@@ -85,6 +85,16 @@ function mockCollections() {
 }
 
 describe('travel API loading', () => {
+  it('keeps hidden category labels on saved records but removes them from new choices', async () => {
+    mockCollections(true)
+    const store = useTravelStore()
+    await store.loadData(profile)
+    expect(store.categoryRecords).toEqual([])
+    expect(store.categories).toEqual({ places: [], expenses: [] })
+    expect(store.places[0]).toMatchObject({ categoryId: 'museum', category: 'Музеи' })
+    expect(store.expenses[0]?.category).toBe('Еда')
+  })
+
   it('loads every page and maps server records for the UI', async () => {
     mockCollections()
     const store = useTravelStore()

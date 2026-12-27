@@ -23,7 +23,7 @@ export class SessionsService {
         revokedAt: IsNull(),
         expiresAt: MoreThan(now),
       },
-      { revokedAt: now, pushSubscription: null },
+      { revokedAt: now },
     );
 
     if (result.affected !== 1) throw this.sessionRequired();

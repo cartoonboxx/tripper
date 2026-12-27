@@ -20,6 +20,8 @@ function fixture() {
     createQueryBuilder: vi.fn().mockReturnValue(insert),
     create: vi.fn((value: object) => value),
     save: vi.fn().mockResolvedValue(category),
+    findOneOrFail: vi.fn().mockResolvedValue({ hiddenCategoryIds: [] }),
+    existsBy: vi.fn().mockResolvedValue(false),
     find: vi.fn().mockResolvedValue([category]),
     update: vi.fn().mockResolvedValue({ affected: 1 }),
   };
@@ -90,6 +92,13 @@ describe('CategoriesService', () => {
     expect(query.where[0].ownerId.type).toBe('isNull');
     expect(query.where[1]).toEqual({ isActive: true, domain: 'places', ownerId: 'owner' });
   });
+  it('includes inactive personal labels only for the current owner when requested', async () => {
+    const { service, repo } = fixture();
+    repo.find.mockResolvedValueOnce([{ ...category, isActive: false }]);
+    const result = await service.findAll('owner', { limit: 50, includeHidden: 'true' });
+    expect(repo.find.mock.calls[0][0].where[1]).toEqual({ ownerId: 'owner' });
+    expect(result.data[0]).toMatchObject({ name: category.name, isActive: false });
+  });
   it('paginates with a cursor bound to the domain', async () => {
     const { service, repo } = fixture();
     repo.find.mockResolvedValueOnce([category, { ...category, id: 'next' }]);
@@ -122,7 +131,7 @@ describe('CategoriesService', () => {
       { isActive: false },
     );
   });
-  it('returns 404 for a system, foreign or missing category', async () => {
+  it('returns 404 for a foreign or missing category', async () => {
     const { service, repo } = fixture();
     repo.update.mockResolvedValue({ affected: 0 });
     await expect(service.remove('owner', category.id)).rejects.toMatchObject({ status: 404 });
