@@ -18,12 +18,18 @@ afterEach(async () => {
 });
 
 describe('MediaService', () => {
-  it('stores a detected photo with a unique filename', async () => {
+  it('converts detected PNG and WebP files to unique WebP photos', async () => {
     const service = new MediaService();
     const result = await service.upload({ buffer: png, mimetype: 'text/plain', size: png.length });
-    expect(result.data.photo).toMatch(/^\/photos\/[\da-f-]+\.png$/);
-    expect(await readFile(join(directory, basename(result.data.photo)))).toEqual(png);
-    const second = await service.upload({ buffer: png, mimetype: 'image/png', size: png.length });
+    expect(result.data.photo).toMatch(/^\/photos\/[\da-f-]+\.webp$/);
+    const webp = await readFile(join(directory, basename(result.data.photo)));
+    expect(webp.toString('ascii', 0, 4)).toBe('RIFF');
+    expect(webp.toString('ascii', 8, 12)).toBe('WEBP');
+    const second = await service.upload({
+      buffer: webp,
+      mimetype: 'image/webp',
+      size: webp.length,
+    });
     expect(second.data.photo).not.toBe(result.data.photo);
   });
   it.each([
@@ -32,6 +38,20 @@ describe('MediaService', () => {
     { buffer: Buffer.from('<svg></svg>'), mimetype: 'image/png', size: 11 },
   ])('rejects missing and invalid photos %j', async (file) => {
     await expect(new MediaService().upload(file)).rejects.toMatchObject({ status: 422 });
+    expect(await readdir(directory)).toEqual([]);
+  });
+  it('does not store a file with a valid signature but missing image data', async () => {
+    const buffer = png.subarray(0, 33);
+    await expect(
+      new MediaService().upload({ buffer, mimetype: 'image/png', size: buffer.length }),
+    ).rejects.toMatchObject({ status: 422 });
+    expect(await readdir(directory)).toEqual([]);
+  });
+  it('reports an unavailable encoder without saving the original', async () => {
+    vi.stubEnv('FFMPEG_PATH', join(directory, 'missing-ffmpeg'));
+    await expect(
+      new MediaService().upload({ buffer: png, mimetype: 'image/png', size: png.length }),
+    ).rejects.toMatchObject({ status: 503 });
     expect(await readdir(directory)).toEqual([]);
   });
   it('rejects oversized buffers', async () => {

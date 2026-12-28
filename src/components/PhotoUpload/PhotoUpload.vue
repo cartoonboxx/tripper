@@ -24,7 +24,7 @@
         <span :class="style.uploadIcon"><PhImage :size="24" /></span>
         <span :class="style.uploadContent">
           <span :class="style.uploadLabel">Загрузить фото</span>
-          <span :class="style.uploadHelp">JPG, PNG, WebP · до 10 МБ</span>
+          <span :class="style.uploadHelp">JPG, PNG, WebP · до {{ maxPhotoSizeMb }} МБ</span>
         </span>
         <PhUploadSimple
           :size="20"
@@ -75,7 +75,7 @@
 import { defineComponent } from 'vue'
 import { PhImage, PhTrash, PhUploadSimple } from '@phosphor-icons/vue'
 import { Button } from '@/components/ui'
-import { uploadPhoto } from '@/api/media'
+import { maxPhotoSizeMb, uploadPhoto } from '@/api/media'
 import { createId } from '@/utils/createId'
 import style from './PhotoUpload.module.scss'
 
@@ -94,6 +94,7 @@ export default defineComponent({
   data() {
     return {
       style,
+      maxPhotoSizeMb,
       inputId: createId('photo'),
       canReadClipboard: typeof navigator.clipboard?.read === 'function',
       error: '',

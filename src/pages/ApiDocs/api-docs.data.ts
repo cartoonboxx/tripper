@@ -1370,14 +1370,14 @@ export const endpoints: ApiEndpoint[] = [
     path: '/media',
     summary: 'Загрузить одну фотографию',
     description:
-      'Загрузка одной фотографии: multipart/form-data с полем file. При успешном выполнении — HTTP 201 и строка photo для сохранения в поездке, месте или событии. Таблица медиа не используется; ID, размер, MIME-тип и разрешение в ответе не возвращаются. Поддерживаются JPEG, PNG и WebP до 10 МБ; тип проверяется по содержимому. Фотографии доступны по публичному URL /photos/…; требуется сессия и CSRF-токен для загрузки.',
+      'Загрузка одной фотографии: multipart/form-data с полем file. При успешном выполнении — HTTP 201 и строка photo для сохранения в поездке, месте или событии. Таблица медиа не используется; ID, размер, MIME-тип и разрешение в ответе не возвращаются. Поддерживаются JPEG, PNG и WebP до 50 МБ. Сервер проверяет тип по содержимому и сохраняет один кадр в WebP с длинной стороной до 2560 пикселей. Фотографии доступны по публичному URL /photos/…; требуется сессия и CSRF-токен для загрузки.',
     access: 'Авторизованный пользователь',
     status: 201,
     requestContentType: 'multipart/form-data',
     requestSchema: 'PhotoUpload',
     responseSchema: 'PhotoUploadResponse',
     request: { file: '<binary image>' },
-    response: { data: { photo: '/photos/museum.jpg' } },
+    response: { data: { photo: '/photos/museum.webp' } },
   },
 ]
 

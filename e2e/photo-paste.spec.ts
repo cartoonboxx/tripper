@@ -28,7 +28,7 @@ for (const [path, opener, preview] of [
       }
       if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
       uploads++
-      await route.fulfill({ headers, json: { data: { photo: `/photos/${uploads}.png` } } })
+      await route.fulfill({ headers, json: { data: { photo: `/photos/${uploads}.webp` } } })
     })
     await page.addInitScript(() => {
       const photo = new Blob(['image'], { type: 'image/png' })
@@ -58,9 +58,9 @@ for (const [path, opener, preview] of [
     })
     expect(textAllowed).toBe(true)
     const image = dialog.getByRole('img', { name: preview })
-    await expect(image).toHaveAttribute('src', /photos\/1.png$/)
+    await expect(image).toHaveAttribute('src', /photos\/1\.webp$/)
     await dialog.getByRole('button', { name: 'Вставить фото из буфера' }).click()
-    await expect(image).toHaveAttribute('src', /photos\/2.png$/)
+    await expect(image).toHaveAttribute('src', /photos\/2\.webp$/)
     await expect(name).toHaveValue('Рим')
     expect(uploads).toBe(2)
   })

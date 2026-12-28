@@ -9,9 +9,10 @@ afterEach(() => vi.restoreAllMocks())
 it('uploads multipart files and resolves photos against the API origin', async () => {
   const post = vi
     .spyOn(apiModule, 'post')
-    .mockResolvedValue({ data: { photo: '/photos/test.png' } })
+    .mockResolvedValue({ data: { photo: '/photos/test.webp' } })
   const file = new File(['image'], 'test.png', { type: 'image/png' })
-  expect(await uploadPhoto(file)).toBe('http://localhost:8000/photos/test.png')
+  Object.defineProperty(file, 'size', { value: 50 * 1024 * 1024 })
+  expect(await uploadPhoto(file)).toBe('http://localhost:8000/photos/test.webp')
   const body = post.mock.calls[0]?.[1] as FormData
   expect(body.get('file')).toBe(file)
   expect(photoUrl('https://example.test/photo.png')).toBe('https://example.test/photo.png')
@@ -25,9 +26,9 @@ it('rejects invalid formats and oversized files before uploading', async () => {
   )
   await expect(
     uploadPhoto(
-      new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'test.png', { type: 'image/png' }),
+      new File([new Uint8Array(50 * 1024 * 1024 + 1)], 'test.png', { type: 'image/png' }),
     ),
-  ).rejects.toThrow('10 МБ')
+  ).rejects.toThrow('50 МБ')
   expect(post).not.toHaveBeenCalled()
 })
 

@@ -40,3 +40,28 @@ test('marks only ongoing events and updates the label across midnight', async ({
   await page.clock.fastForward(60000)
   await expect(current).toHaveCount(0)
 })
+
+test('opens the current trip day and keeps the selected tab visible on mobile', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-12-28T00:15:00+03:00'))
+  await mockDashboardApi(page, {
+    trips: [
+      {
+        id: 'trip',
+        name: 'Рим',
+        role: 'viewer',
+        startDate: '2026-12-21',
+        endDate: '2026-12-31',
+      },
+    ],
+  })
+  await page.goto('/dashboard/trips/trip/plan')
+  const day = page.getByRole('heading', { name: 'День 8', exact: true })
+  await expect(day).toBeVisible()
+  await expect(page.getByRole('button', { name: /^День 8\b/ })).toBeInViewport({ ratio: 1 })
+  await page.getByRole('button', { name: /^День 7\b/ }).click()
+  await expect(page.getByRole('heading', { name: 'День 7', exact: true })).toBeVisible()
+  await page.reload()
+  await expect(day).toBeVisible()
+})

@@ -175,7 +175,8 @@ export const currentRoutes: CurrentApiRoute[] = [
     status: 201,
     source: 'api/src/media/media.controller.ts',
     handler: 'upload',
-    description: 'Принимает одну фотографию в поле file и возвращает путь /photos/… в data.photo.',
+    description:
+      'Принимает фото до 50 МБ в поле file, сохраняет его в WebP и возвращает путь /photos/… в data.photo.',
   },
   {
     method: 'POST',

@@ -2,6 +2,7 @@
   <div :class="[style.scheduleLayout, { [style.scheduleLayoutToday || '']: isToday }]">
     <aside
       v-if="!isToday"
+      ref="dayList"
       :class="style.dayList">
       <span :class="[sharedStyle.eyebrow, style.eyebrow]">ДНИ ПОЕЗДКИ</span>
       <Tab
@@ -330,6 +331,20 @@ export default defineComponent({
   },
 
   methods: {
+    selectInitialDay() {
+      const today = localToday()
+      if (this.isToday || this.days.includes(today)) this.selectedDay = today
+      else this.selectedDay = this.days[0] || ''
+      this.$nextTick(this.showSelectedDay)
+    },
+    showSelectedDay() {
+      const list = this.$refs.dayList as HTMLElement | undefined
+      if (!list || list.scrollWidth <= list.clientWidth) return
+      const tab = list.querySelectorAll('button')[this.days.indexOf(this.selectedDay)]
+      if (!tab) return
+      const offset = tab.getBoundingClientRect().left - list.getBoundingClientRect().left
+      list.scrollLeft += offset - (list.clientWidth - tab.offsetWidth) / 2
+    },
     isCurrent(event: PlanEvent) {
       const start = Date.parse(`${event.day}T${event.start}`)
       const end = Date.parse(`${event.endDay || event.day}T${event.end}`)
@@ -409,24 +424,15 @@ export default defineComponent({
     },
     days: {
       handler() {
-        if (!this.isToday && !this.days.includes(this.selectedDay)) {
-          this.selectedDay = this.days[0] || ''
-        }
+        if (!this.days.includes(this.selectedDay)) this.selectInitialDay()
       },
       immediate: true,
     },
     deleting() {
       this.deleteError = ''
     },
-    isToday: {
-      handler(today: boolean) {
-        if (today) {
-          this.selectedDay = localToday()
-        } else if (!this.days.includes(this.selectedDay)) {
-          this.selectedDay = this.days[0] || ''
-        }
-      },
-      immediate: true,
+    isToday() {
+      this.selectInitialDay()
     },
   },
 })

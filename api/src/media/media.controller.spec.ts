@@ -62,6 +62,13 @@ describe('POST /media', () => {
       .attach('other', Buffer.from('a'), 'a.png')
       .expect(400);
   });
+  it('accepts exactly 50 MiB', async () => {
+    await request(app.getHttpServer())
+      .post('/media')
+      .attach('file', Buffer.alloc(50 * 1024 * 1024), 'large.png')
+      .expect(201);
+    expect(service.upload).toHaveBeenCalledWith(expect.objectContaining({ size: MAX_PHOTO_SIZE }));
+  });
   it('rejects oversized uploads before the service', async () => {
     await request(app.getHttpServer())
       .post('/media')
