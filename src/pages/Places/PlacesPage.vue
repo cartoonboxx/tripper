@@ -31,45 +31,91 @@
         :options="categoryFilters" />
     </div>
     <div
-      v-if="places.length"
-      :class="sharedStyle.tripGrid">
-      <Card
-        v-for="place in places"
-        :key="place.id"
-        interactive>
-        <button
-          @click="detail = place"
-          :class="style.placeImage">
-          <img
-            v-if="place.image"
-            :src="place.image"
-            :alt="place.name" />
-          <span :class="style.bookmarkMark"><PhBookmarkSimple :size="17" /></span>
-        </button>
-        <div :class="style.placeCardBody">
-          <button
-            @click="detail = place"
-            :class="style.placeTitle">
-            {{ place.name }}
-          </button>
-          <p>
-            {{ place.category }}
-            <Badge v-if="visitedPlaceIds.has(place.id)">Посещено</Badge>
-          </p>
-          <div :class="style.placeAddress">
-            <PhMapPin :size="16" />
-            {{ place.address || 'Адрес не указан' }}
-          </div>
-        </div>
-      </Card>
+      v-if="!tripId && availablePlaces.length"
+      :class="style.grouping">
+      <Tab
+        variant="line"
+        :active="!byRegion"
+        @click="byRegion = false">
+        По посещению
+      </Tab>
+      <Tab
+        variant="line"
+        :active="byRegion"
+        @click="byRegion = true">
+        По регионам
+      </Tab>
     </div>
+    <p
+      v-if="loadingAreas"
+      :class="sharedStyle.subtle">
+      Определяем регионы…
+    </p>
+    <p
+      v-if="areaError"
+      :class="sharedStyle.errorText">
+      {{ areaError }}
+      <Button
+        size="sm"
+        variant="secondary"
+        @click="loadAreas">
+        Повторить
+      </Button>
+    </p>
+    <template v-if="places.length">
+      <AccordionComponent
+        v-for="group in placeGroups"
+        :key="group.label"
+        :title="group.label"
+        default-open
+        :class="style.group">
+        <component
+          v-for="section in group.sections"
+          :key="section.title"
+          :is="section.title ? 'AccordionComponent' : 'div'"
+          v-bind="section.title ? { title: section.title, defaultOpen: true } : {}"
+          :class="section.title && style.city">
+          <div :class="sharedStyle.tripGrid">
+            <Card
+              v-for="place in section.places"
+              :key="place.id"
+              interactive>
+              <button
+                @click="detail = place"
+                :class="style.placeImage">
+                <img
+                  v-if="place.image"
+                  :src="place.image"
+                  :alt="place.name" />
+                <span :class="style.bookmarkMark"><PhBookmarkSimple :size="17" /></span>
+              </button>
+              <div :class="style.placeCardBody">
+                <button
+                  @click="detail = place"
+                  :class="style.placeTitle">
+                  {{ place.name }}
+                </button>
+                <p>
+                  {{ place.category }}
+                  <Badge v-if="visitedPlaceIds.has(place.id)">Посещено</Badge>
+                </p>
+                <div :class="style.placeAddress">
+                  <PhMapPin :size="16" />
+                  {{ place.address || 'Адрес не указан' }}
+                </div>
+              </div>
+            </Card>
+          </div>
+        </component>
+      </AccordionComponent>
+    </template>
     <EmptyState
       v-else
       :icon="PhBookmarkSimple"
       :title="hasFilters ? 'Места не найдены' : 'Сохраним что-нибудь интересное?'"
       :description="
         hasFilters
-          ? 'Попробуйте другую категорию или измените поисковый запрос.'
+          ? 'Измените фильтры или поисковый запрос.'
           : 'Любимые кафе, необычные музеи и красивые виды — всё будет здесь.'
       ">
       <Button
@@ -235,9 +281,12 @@
 <script lang="ts">
 import { defineAsyncComponent, defineComponent, markRaw } from 'vue'
 import { PhBookmarkSimple, PhMagnifyingGlass, PhMapPin, PhPlus } from '@phosphor-icons/vue'
+import AccordionComponent from '@/components/AccordionComponent/AccordionComponent.vue'
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
-import { Button, Card, Badge, Modal, Input, Select, EmptyState, Drawer } from '@/components/ui'
+import { Tab, Button, Card, Badge, Modal, Input, Select, EmptyState, Drawer } from '@/components/ui'
 import PhotoUpload from '@/components/PhotoUpload/PhotoUpload.vue'
+import { lookupAreas, geocodingErrorMessage, type PlaceArea } from './PlaceMapPicker/geocoding'
+import { groupByRegion, pointKey } from './placeRegions'
 import type { PlaceMapSelection } from './PlaceMapPicker/PlaceMapPicker.types'
 import type { Place, PlaceCoordinates } from '@/types/trip.types'
 import minuteClock from '@/mixins/minuteClock'
@@ -249,6 +298,8 @@ export default defineComponent({
   name: 'PlacesPage',
   components: {
     PlaceMapPicker: defineAsyncComponent(() => import('./PlaceMapPicker/PlaceMapPicker.vue')),
+    Tab,
+    AccordionComponent,
     SectionHeader,
     PhotoUpload,
     PhBookmarkSimple,
@@ -276,6 +327,11 @@ export default defineComponent({
       deleteError: '',
       search: '',
       selectedCategory: '',
+      byRegion: false,
+      areas: new Map<string, PlaceArea>(),
+      areaRequest: undefined as AbortController | undefined,
+      loadingAreas: false,
+      areaError: '',
       imageLoading: false,
       creating: false,
       selectingPoint: false,
@@ -323,6 +379,38 @@ export default defineComponent({
         ...Array.from(categories, (value) => ({ label: value, value })),
       ]
     },
+    regionPoints() {
+      const points = new Map<string, PlaceCoordinates>()
+      if (!this.byRegion || this.tripId) return points
+      for (const place of this.availablePlaces) {
+        const key = pointKey(place)
+        if (key && place.coordinates) points.set(key, place.coordinates)
+      }
+      return points
+    },
+    placeGroups() {
+      if (this.tripId)
+        return [{ label: 'Места поездки', sections: [{ title: '', places: this.places }] }]
+      if (this.byRegion) {
+        if (this.loadingAreas) return []
+        return groupByRegion(this.places, this.areas)
+      }
+      const unvisited: Place[] = []
+      const visited: Place[] = []
+      for (const place of this.places) {
+        if (this.visitedPlaceIds.has(place.id)) visited.push(place)
+        else unvisited.push(place)
+      }
+      return [
+        { label: 'Непосещённые', places: unvisited },
+        { label: 'Посещённые', places: visited },
+      ]
+        .filter((group) => group.places.length)
+        .map((group) => ({
+          label: group.label,
+          sections: [{ title: '', places: group.places }],
+        }))
+    },
     places() {
       const search = this.search.trim().toLocaleLowerCase('ru')
       return this.availablePlaces.filter(
@@ -332,7 +420,42 @@ export default defineComponent({
       )
     },
   },
+  watch: {
+    regionPoints: 'loadAreas',
+  },
+  beforeUnmount() {
+    this.areaRequest?.abort()
+  },
   methods: {
+    async loadAreas() {
+      this.areaRequest?.abort()
+      this.areaError = ''
+      const points = this.regionPoints
+      for (const key of this.areas.keys()) {
+        if (!points.has(key)) this.areas.delete(key)
+      }
+      const missing = Array.from(points).filter(([key]) => !this.areas.has(key))
+      this.loadingAreas = missing.length > 0
+      if (!missing.length) return
+      const request = new AbortController()
+      this.areaRequest = request
+      try {
+        for (let i = 0; i < missing.length; i += 100) {
+          const batch = missing.slice(i, i + 100)
+          const areas = await lookupAreas(
+            batch.map(([, point]) => point),
+            request.signal,
+          )
+          if (request.signal.aborted) return
+          areas.forEach((area, index) => this.areas.set(batch[index]![0], area))
+        }
+      } catch (error) {
+        if (!request.signal.aborted)
+          this.areaError = geocodingErrorMessage(error, 'Не удалось определить регионы.')
+      } finally {
+        if (!request.signal.aborted) this.loadingAreas = false
+      }
+    },
     selectPoint(point: PlaceMapSelection) {
       this.form.coordinates = { latitude: point.latitude, longitude: point.longitude }
       this.form.address = point.address ?? ''

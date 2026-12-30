@@ -75,6 +75,7 @@ test('edits saved places, preserves rejected forms and deletes through API', asy
     return route.fulfill({ json: { data: data[path] ?? [], meta: { nextCursor: null } }, headers })
   })
   await page.goto('/dashboard/places')
+  await expect(page.getByText('Посещённые', { exact: true })).toBeVisible()
   await expect(page.getByText('Посещено', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Музей', exact: true }).click()
   await page.getByRole('button', { name: 'Редактировать', exact: true }).click()

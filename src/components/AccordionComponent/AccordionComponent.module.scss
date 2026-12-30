@@ -1,0 +1,32 @@
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-11);
+  font-size: var(--text-base);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+}
+
+.caret {
+  color: var(--muted);
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform var(--motion-modal-leave) var(--ease-soft);
+  }
+}
+
+.accordion[open] {
+  .summary {
+    margin-bottom: var(--space-2);
+  }
+
+  .caret {
+    transform: rotate(90deg);
+  }
+}

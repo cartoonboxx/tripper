@@ -109,3 +109,52 @@ export async function lookupPlaces(
   if (!Array.isArray(features)) throw new Error('Invalid Mapbox geocoding response')
   return features.map(readGeocodedPlace).filter((place) => place !== undefined)
 }
+
+export interface PlaceArea {
+  region: string
+  city: string
+  country: string
+}
+
+export function readPlaceArea(result: unknown): PlaceArea {
+  const features = record(result).features
+  const area = { region: '', city: '', country: '' }
+  if (!Array.isArray(features)) return area
+  for (const feature of features) {
+    const properties = record(record(feature).properties)
+    const context = record(properties.context)
+    const name = text(properties.name)
+    if (properties.feature_type === 'region') area.region = name
+    if (properties.feature_type === 'place') area.city = name
+    if (properties.feature_type === 'country') area.country = name
+    area.region ||= text(record(context.region).name)
+    area.city ||= text(record(context.place).name)
+    area.country ||= text(record(context.country).name)
+    if (properties.feature_type === 'locality') area.city ||= name
+  }
+  return area
+}
+
+export async function lookupAreas(points: PlaceCoordinates[], signal: AbortSignal) {
+  const token = getMapboxToken()
+  if (!token) throw new Error('Mapbox access token is missing')
+  const parameters = new URLSearchParams({ access_token: token, permanent: 'false' })
+  const response = await fetch(`https://api.mapbox.com/search/geocode/v6/batch?${parameters}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify(
+      points.map(({ latitude, longitude }) => ({
+        latitude,
+        longitude,
+        language: 'ru',
+        types: ['place', 'locality', 'region', 'country'],
+      })),
+    ),
+  })
+  if (!response.ok) throw new MapboxGeocodingError(response.status)
+  const { batch } = record(await response.json())
+  if (!Array.isArray(batch) || batch.length !== points.length)
+    throw new Error('Invalid Mapbox batch')
+  return batch.map(readPlaceArea)
+}

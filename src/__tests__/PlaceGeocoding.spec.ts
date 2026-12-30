@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { lookupPlaces, readGeocodedPlace } from '@/pages/Places/PlaceMapPicker/geocoding'
+import {
+  lookupPlaces,
+  readGeocodedPlace,
+  readPlaceArea,
+} from '@/pages/Places/PlaceMapPicker/geocoding'
 
 function result(street: string | null, house: string | null, coordinates = [37.61, 55.75]) {
   return {
@@ -117,5 +121,35 @@ describe('Mapbox Geocoding v6 requests', () => {
     await expect(lookupPlaces('Москва', new AbortController().signal)).rejects.toThrow(
       'Invalid Mapbox',
     )
+  })
+})
+
+describe('saved place areas', () => {
+  it('prefers the town over a smaller locality and reads the containing region', () => {
+    const area = readPlaceArea({
+      features: [
+        {
+          properties: {
+            feature_type: 'locality',
+            name: 'Район',
+            context: {
+              place: { name: 'Выборг' },
+              region: { name: 'Ленинградская область' },
+              country: { name: 'Россия' },
+            },
+          },
+        },
+      ],
+    })
+    expect(area).toEqual({ region: 'Ленинградская область', city: 'Выборг', country: 'Россия' })
+  })
+
+  it('keeps a rural point separate from an unknown location', () => {
+    expect(
+      readPlaceArea({
+        features: [{ properties: { feature_type: 'region', name: 'Нижегородская область' } }],
+      }),
+    ).toMatchObject({ region: 'Нижегородская область', city: '' })
+    expect(readPlaceArea({ features: [] })).toEqual({ region: '', city: '', country: '' })
   })
 })

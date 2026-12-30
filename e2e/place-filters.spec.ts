@@ -1,25 +1,31 @@
 import { expect, test } from '@playwright/test'
+import { mockDashboardApi } from './fixtures/dashboard-api'
 
 test('places combine category and search filters, support custom categories and reset empty results', async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    const common = { address: '', description: '', image: '' }
-    localStorage.setItem(
-      'tripper:places',
-      JSON.stringify([
-        { ...common, id: 'park', name: 'Зелёный парк', category: 'Парк' },
-        { ...common, id: 'garden', name: 'Зелёный сад', category: 'Галерея' },
-        { ...common, id: 'museum', name: 'Исторический музей', category: 'Музей' },
-      ]),
-    )
-    localStorage.setItem('tripper:categories', JSON.stringify({ places: ['Парк', 'Музей'] }))
+  await mockDashboardApi(page, {
+    categories: ['Парк', 'Галерея', 'Музей'].map((name) => ({ id: name, name, domain: 'places' })),
+    places: [
+      { id: 'park', name: 'Зелёный парк', categoryId: 'Парк' },
+      { id: 'garden', name: 'Зелёный сад', categoryId: 'Галерея' },
+      { id: 'museum', name: 'Исторический музей', categoryId: 'Музей' },
+    ],
   })
-  await page.goto('/places')
+  await page.goto('/dashboard/places')
+  const group = page.getByText('Непосещённые', { exact: true })
+  const caret = group.locator('svg')
+  await expect(caret).toHaveCSS('transform', 'matrix(0, 1, -1, 0, 0, 0)')
+  await group.click()
+  await expect(caret).toHaveCSS('transform', 'none')
+  await expect(page.getByText('Зелёный сад', { exact: true })).toBeHidden()
+  await group.click()
+  await expect(page.getByText('Зелёный сад', { exact: true })).toBeVisible()
   const category = page.getByRole('combobox', { name: 'Категория места', exact: true })
   const search = page.getByRole('textbox', { name: 'Поиск мест', exact: true })
   await search.fill('  зЕЛЁНЫЙ  ')
   await category.selectOption('Парк')
+  await expect(group).toBeVisible()
   await expect(page.getByRole('button', { name: 'Зелёный парк', exact: true }).last()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Зелёный сад', exact: true })).toHaveCount(0)
   await category.selectOption('Галерея')
