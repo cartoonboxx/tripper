@@ -225,9 +225,14 @@
           :class="sharedStyle.detailCover" />
         <Badge>{{ detail.category }}</Badge>
         <Badge v-if="visitedPlaceIds.has(detail.id)">Посещено</Badge>
-        <p :class="style.placeAddress">
+        <PlaceMap
+          v-if="detail.coordinates || detail.address?.trim()"
+          :place="detail" />
+        <p
+          v-else
+          :class="style.placeAddress">
           <PhMapPin :size="17" />
-          {{ detail.address || 'Адрес не указан' }}
+          Адрес не указан
         </p>
         <p
           v-if="detail.coordinates"
@@ -291,6 +296,7 @@ import {
 } from '@phosphor-icons/vue'
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
 import { Button, Card, Badge, Modal, Input, Select, EmptyState, Drawer } from '@/components/ui'
+import PlaceMap from '@/components/PlaceMap/PlaceMap.vue'
 import PhotoUpload from '@/components/PhotoUpload/PhotoUpload.vue'
 import { lookupAreas, geocodingErrorMessage, type PlaceArea } from './PlaceMapPicker/geocoding'
 import { groupByRegion, pointKey } from './placeRegions'
@@ -304,6 +310,7 @@ import style from './PlacesPage.module.scss'
 export default defineComponent({
   name: 'PlacesPage',
   components: {
+    PlaceMap,
     PlaceMapPicker: defineAsyncComponent(() => import('./PlaceMapPicker/PlaceMapPicker.vue')),
     PhCaretRight,
     SectionHeader,
