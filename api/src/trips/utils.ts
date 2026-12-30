@@ -4,58 +4,43 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { isDateString, isUUID } from 'class-validator';
+import { isDateString } from 'class-validator';
+import { readCursor, filteredCursor, encodeCursor } from '../common/cursor.js';
 import type { EntityManager } from 'typeorm';
 import type { TripMemberRole } from './entities/trip-member.entity.js';
-import { CategoriesEntity } from '../categories/entities/category.entity.js';
 import { TripMembersEntity } from './entities/trip-member.entity.js';
 import { PlanEventsEntity } from './entities/plan-event.entity.js';
 import { TripsEntity } from './entities/trips.entity.js';
 import { PlacesEntity } from '../places/entities/place.entity.js';
 
-export function decodeCursor(value: string): { startDate: string; id: string } {
-  try {
-    if (!/^[A-Za-z0-9_-]+$/.test(value) || value.length > 512) throw new Error();
-    const parsed: unknown = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
-    if (typeof parsed !== 'object' || parsed === null) throw new Error();
-    const { startDate, id } = parsed as Record<string, unknown>;
-    if (
-      typeof startDate !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(startDate) ||
-      !isDateString(startDate, { strict: true }) ||
-      typeof id !== 'string' ||
-      !isUUID(id)
-    )
-      throw new Error();
-    return { startDate, id };
-  } catch {
-    throw new UnprocessableEntityException('Некорректный курсор');
-  }
+function validDate(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    isDateString(value, { strict: true })
+  );
+}
+
+export function decodeCursor(value: string) {
+  const message = 'Некорректный курсор';
+  const { startDate, id } = readCursor(value, message, 512);
+  if (!validDate(startDate)) throw new UnprocessableEntityException(message);
+  return { startDate, id };
 }
 
 export function decodeEventsCursor(value: string, tripId: string, day?: string) {
-  try {
-    if (value.length > 1024 || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error();
-    const parsed: unknown = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
-    if (typeof parsed !== 'object' || parsed === null) throw new Error();
-    const cursor = parsed as Record<string, unknown>;
-    const { startDate, startTime, id } = cursor;
-    if (
-      cursor.tripId !== tripId ||
-      cursor.day !== (day ?? null) ||
-      typeof startDate !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(startDate) ||
-      !isDateString(startDate, { strict: true }) ||
-      typeof startTime !== 'string' ||
-      !/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/.test(startTime) ||
-      typeof id !== 'string' ||
-      !isUUID(id)
-    )
-      throw new Error();
-    return { startDate, startTime, id };
-  } catch {
-    throw new UnprocessableEntityException('Некорректный курсор событий');
-  }
+  const message = 'Некорректный курсор событий';
+  const cursor = readCursor(value, message);
+  const { startDate, startTime, id } = cursor;
+  if (
+    cursor.tripId !== tripId ||
+    cursor.day !== (day ?? null) ||
+    !validDate(startDate) ||
+    typeof startTime !== 'string' ||
+    !/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/.test(startTime)
+  )
+    throw new UnprocessableEntityException(message);
+  return { startDate, startTime, id };
 }
 
 export async function editableEvent(
@@ -121,7 +106,7 @@ export async function eventPlace(
 }
 
 export function validateEventDay(day: string, trip: TripsEntity) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isDateString(day, { strict: true })) {
+  if (!validDate(day)) {
     throw new UnprocessableEntityException('Некорректная дата дня');
   }
   if (day < trip.startDate || day > trip.endDate) {
@@ -186,22 +171,11 @@ export function formatMoney(cents: bigint): string {
 }
 
 export function idCursor(value: string | undefined, scope: string): string | undefined {
-  if (value === undefined) return undefined;
-  try {
-    if (value.length > 1024 || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error();
-    const parsed: unknown = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
-    if (typeof parsed !== 'object' || parsed === null) throw new Error();
-    const cursor = parsed as Record<string, unknown>;
-    if (cursor.scope !== scope || typeof cursor.id !== 'string' || !isUUID(cursor.id))
-      throw new Error();
-    return cursor.id;
-  } catch {
-    throw new UnprocessableEntityException('Некорректный курсор');
-  }
+  return filteredCursor(value, { scope });
 }
 
 export function nextIdCursor(id: string, scope: string): string {
-  return Buffer.from(JSON.stringify({ id, scope })).toString('base64url');
+  return encodeCursor(id, { scope });
 }
 
 export function tripData(trip: TripsEntity, role: TripMemberRole) {
@@ -217,15 +191,6 @@ export function tripData(trip: TripsEntity, role: TripMemberRole) {
     archived: trip.archived,
     role,
   };
-}
-
-export async function expenseCategory(manager: EntityManager, userId: string, id: string) {
-  const category = await manager.findOne(CategoriesEntity, {
-    where: { id, domain: 'expenses', isActive: true },
-    lock: { mode: 'pessimistic_read' },
-  });
-  if (!category || (category.ownerId !== null && category.ownerId !== userId))
-    throw new NotFoundException('Категория не найдена');
 }
 
 export function expenseData(expense: {

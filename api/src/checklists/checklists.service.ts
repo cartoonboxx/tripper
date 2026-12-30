@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { DataSource, In, IsNull, MoreThan } from 'typeorm';
 import type { EntityManager } from 'typeorm';
-import { isUUID } from 'class-validator';
+import { filteredCursor, encodeCursor } from '../common/cursor.js';
 import { ChecklistEntity } from './entities/checklist.entity.js';
 import { ChecklistItemsEntity } from './entities/checklist-item.entity.js';
 import { TripMembersEntity } from '../trips/entities/trip-member.entity.js';
@@ -19,6 +19,7 @@ import {
   UpdateChecklistItemDto,
 } from './dto/create-checklist.dto.js';
 import { UpdateChecklistDto } from './dto/update-checklist.dto.js';
+import { groupBy } from '../common/group-by.js';
 import { DEFAULT_CHECKLISTS } from './data/default-checklists.js';
 
 @Injectable()
@@ -67,24 +68,8 @@ export class ChecklistsService {
   }
 
   async findAll(userId: string, query: GetChecklistsQueryDto) {
-    let cursor: string | undefined;
-    if (query.cursor !== undefined) {
-      try {
-        if (!/^[A-Za-z0-9_-]+$/.test(query.cursor)) throw new Error();
-        const parsed = JSON.parse(
-          Buffer.from(query.cursor, 'base64url').toString('utf8'),
-        ) as Record<string, unknown>;
-        if (
-          typeof parsed.id !== 'string' ||
-          !isUUID(parsed.id) ||
-          parsed.tripId !== (query.tripId ?? null)
-        )
-          throw new Error();
-        cursor = parsed.id;
-      } catch {
-        throw new UnprocessableEntityException('Некорректный курсор');
-      }
-    }
+    const filter = { tripId: query.tripId ?? null };
+    const cursor = filteredCursor(query.cursor, filter);
     const limit = query.limit ?? 50;
     const manager = this.dataSource.manager;
     const rows = await manager.find(ChecklistEntity, {
@@ -103,20 +88,11 @@ export class ChecklistsService {
           order: { position: 'ASC' },
         })
       : [];
+    const grouped = groupBy(items, 'checklistId');
     return {
-      data: page.map((row) =>
-        this.checklistData(
-          row,
-          items.filter((item) => item.checklistId === row.id),
-        ),
-      ),
+      data: page.map((row) => this.checklistData(row, grouped.get(row.id) ?? [])),
       meta: {
-        nextCursor:
-          rows.length > limit
-            ? Buffer.from(
-                JSON.stringify({ id: page[page.length - 1].id, tripId: query.tripId ?? null }),
-              ).toString('base64url')
-            : null,
+        nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1].id, filter) : null,
       },
     };
   }

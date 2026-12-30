@@ -1,5 +1,5 @@
 import { del, get, set, update } from 'idb-keyval'
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import apiModule, { ApiError, type ApiResponse } from '@/api/apiModule'
 import type { TravelState } from '@/types/travel.types'
 import type { ApiProfile } from '@/types/travelApi.types'
@@ -17,8 +17,11 @@ type TravelStore = ReturnType<typeof useTravelStore>
 const snapshot = 'tripper:travel'
 export const pending = ref(false)
 export const offline = ref(!navigator.onLine)
-export const queueEdits = computed(() => offline.value || pending.value)
-export function cloneLists(lists: Checklist[]): Checklist[] {
+export function shouldQueueEdits() {
+  return offline.value || pending.value || !navigator.onLine
+}
+
+function cloneLists(lists: Checklist[]): Checklist[] {
   return lists.map((list) => ({ ...list, items: list.items.map((item) => ({ ...item })) }))
 }
 const queueKey = (id: string) => 'tripper:changes:' + id
@@ -39,30 +42,51 @@ export async function restoreTravel(store: TravelStore) {
   if (!id || (store.userId && id !== store.userId)) return false
   const data = await get<TravelState>(snapshot)
   if (!data || data.userId !== id || localStorage.getItem(snapshot) !== id) return false
+  const changes = await get<Change[]>(queueKey(id))
+  if ((store.userId && store.userId !== id) || localStorage.getItem(snapshot) !== id) return false
   store.$patch(data)
-  pending.value = !!(await get<Change[]>(queueKey(id)))?.length
+  pending.value = !!changes?.length
   offline.value = true
   return true
 }
 
-export async function editOffline(store: TravelStore, change: Change, lists: Checklist[]) {
+let edits = Promise.resolve()
+
+export function editOffline(store: TravelState, prepare: (lists: Checklist[]) => Change) {
   const id = store.userId
-  if (store.loading || !id || localStorage.getItem(snapshot) !== id)
+  const result = edits.then(() => saveEdit(store, id, prepare))
+  edits = result.then(
+    () => undefined,
+    () => undefined,
+  )
+  return result
+}
+
+async function saveEdit(store: TravelState, id: string, prepare: (lists: Checklist[]) => Change) {
+  if (store.loading || !id || store.userId !== id || localStorage.getItem(snapshot) !== id)
     throw new Error('Дождитесь загрузки данных.')
+  const lists = cloneLists(store.checklists)
+  const change = prepare(lists)
   await update<Change[]>(queueKey(id), (changes = []) => [...changes, change])
-  if (id !== store.userId) return
+  if (id !== store.userId) throw new Error('Аккаунт изменился. Откройте чек-листы заново.')
   pending.value = true
   store.checklists = lists
+  return lists
 }
 
 export async function flushChanges(id: string) {
+  await edits
   if (navigator.locks) return navigator.locks.request(queueKey(id), () => sendChanges(id))
   return sendChanges(id)
 }
 
 async function sendChanges(id: string) {
   const key = queueKey(id)
-  const changes = await get<Change[]>(key).catch(() => undefined)
+  const changes = await get<Change[]>(key).catch((error) => {
+    if (pending.value) throw error
+    // Allow online use when the browser does not support persistent storage.
+    return undefined
+  })
   if (!changes?.length) {
     pending.value = false
     return

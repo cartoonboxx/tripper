@@ -186,6 +186,20 @@ describe('ChecklistsService', () => {
     });
   });
 
+  it('keeps interleaved items in order and includes empty lists', async () => {
+    const { service, manager, checklist, items } = fixture();
+    const other = { ...items[0], id: 'c', checklistId: 'other' };
+    manager.find
+      .mockResolvedValueOnce([
+        checklist,
+        { ...checklist, id: 'other' },
+        { ...checklist, id: 'empty' },
+      ])
+      .mockResolvedValueOnce([items[0], other, items[1]]);
+    const result = await service.findAll('owner', { limit: 3 });
+    expect(result.data.map((list) => list.items)).toEqual([items, [other], []]);
+  });
+
   it('filters the library and returns a next cursor', async () => {
     const { service, manager, checklist } = fixture();
     manager.find

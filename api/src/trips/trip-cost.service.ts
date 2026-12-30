@@ -1,7 +1,9 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { DataSource } from 'typeorm';
+import { DataSource, In, IsNull, Not } from 'typeorm';
 import type { EntityManager } from 'typeorm';
+import { groupBy } from '../common/group-by.js';
+import type { TripsEntity } from './entities/trips.entity.js';
 import { TripCostProvider } from './trip-cost.provider.js';
 import type { CostInput } from './trip-cost.provider.js';
 import { PlanEventsEntity } from './entities/plan-event.entity.js';
@@ -65,67 +67,81 @@ export class TripCostService {
 
   async saveExpenses(userId: string, tripId: string) {
     return this.dataSource.transaction(async (manager) => {
-      await tripAccess(manager, userId, tripId, true);
+      const { trip } = await tripAccess(manager, userId, tripId, true);
       const events = await manager.find(PlanEventsEntity, {
         where: { tripId },
+        relations: { place: true },
         order: { startDate: 'ASC', startTime: 'ASC', id: 'ASC' },
       });
-      const dates = [...new Set(events.map((event) => event.startDate))];
-      const costs = new Map<string, string>();
-      for (const date of dates) {
-        const snapshot = await this.snapshot(manager, userId, tripId, date, true);
-        const estimate = await manager.findOne(DayCostEstimatesEntity, {
-          where: { tripId, date },
-        });
-        if (!estimate || estimate.inputHash !== snapshot.hash) {
-          throw new ConflictException('Обновите расчёт всей поездки перед сохранением расходов');
-        }
-        const rows = await manager.find(EventCostEstimatesEntity, {
-          where: { dayCostEstimateId: estimate.id },
-        });
-        if (
-          rows.length !== snapshot.input.events.length ||
-          snapshot.input.events.some((event) => !rows.some((cost) => cost.eventId === event.id))
-        ) {
-          throw new ConflictException('Расчёт неполный. Рассчитайте стоимость поездки заново');
-        }
-        for (const row of rows) costs.set(row.eventId, row.amount);
-      }
-
-      const existing = await manager.find(ExpensesEntity, { where: { tripId } });
-      const imported = new Map(
-        existing
-          .filter((expense) => expense.sourceEventId)
-          .map((expense) => [expense.sourceEventId, expense]),
-      );
+      if (!events.length) return { data: [], meta: { created: 0, skipped: 0 } };
+      const costs = await this.currentCosts(manager, trip, events);
+      const existing = await manager.find(ExpensesEntity, {
+        where: { tripId, sourceEventId: Not(IsNull()) },
+      });
+      const imported = new Map(existing.map((expense) => [expense.sourceEventId, expense]));
       const data: ExpensesEntity[] = [];
-      let created = 0;
+      const created: ExpensesEntity[] = [];
       let skipped = 0;
       for (const event of events) {
-        const amount = costs.get(event.id);
         const expense = imported.get(event.id);
         if (expense) {
           data.push(expense);
-          skipped += 1;
+          skipped++;
           continue;
         }
-        if (!amount || moneyCents(amount) <= 0n) continue;
-        data.push(
-          await manager.save(
-            manager.create(ExpensesEntity, {
-              tripId,
-              sourceEventId: event.id,
-              title: event.title,
-              categoryId: null,
-              amount: formatMoney(moneyCents(amount)),
-              currency: 'RUB',
-            }),
-          ),
-        );
-        created += 1;
+        const amount = costs.get(event.id);
+        if (!amount) continue;
+        const cents = moneyCents(amount);
+        if (cents <= 0n) continue;
+        const row = manager.create(ExpensesEntity, {
+          tripId,
+          sourceEventId: event.id,
+          title: event.title,
+          categoryId: null,
+          amount: formatMoney(cents),
+          currency: 'RUB',
+        });
+        created.push(row);
+        data.push(row);
       }
-      return { data: data.map(expenseData), meta: { created, skipped } };
+      if (created.length) await manager.save(created, { chunk: 500 });
+      return { data: data.map(expenseData), meta: { created: created.length, skipped } };
     });
+  }
+
+  private async currentCosts(
+    manager: EntityManager,
+    trip: TripsEntity,
+    events: PlanEventsEntity[],
+  ) {
+    const costs = new Map<string, string>();
+    const days = groupBy(events, 'startDate');
+    const estimates = await manager.find(DayCostEstimatesEntity, {
+      where: { tripId: trip.id, date: In([...days.keys()]) },
+    });
+    const byDate = new Map(estimates.map((estimate) => [estimate.date, estimate]));
+    const rows = await manager.find(EventCostEstimatesEntity, {
+      where: { dayCostEstimateId: In(estimates.map((estimate) => estimate.id)) },
+    });
+    const byEstimate = groupBy(rows, 'dayCostEstimateId');
+    for (const [date, dayEvents] of days) {
+      validateEventDay(date, trip);
+      const estimate = byDate.get(date);
+      // The day snapshot uses UUID order, while expenses follow the schedule.
+      dayEvents.sort((a, b) => a.id.localeCompare(b.id));
+      const snapshot = this.buildSnapshot(trip, date, dayEvents);
+      if (!estimate || estimate.inputHash !== snapshot.hash)
+        throw new ConflictException('Обновите расчёт всей поездки перед сохранением расходов');
+      const dayCosts = byEstimate.get(estimate.id) ?? [];
+      const eventIds = new Set(dayCosts.map((cost) => cost.eventId));
+      if (
+        dayCosts.length !== dayEvents.length ||
+        dayEvents.some((event) => !eventIds.has(event.id))
+      )
+        throw new ConflictException('Расчёт неполный. Рассчитайте стоимость поездки заново');
+      for (const row of dayCosts) costs.set(row.eventId, row.amount);
+    }
+    return costs;
   }
 
   private async snapshot(
@@ -142,6 +158,10 @@ export class TripCostService {
       relations: { place: true },
       order: { id: 'ASC' },
     });
+    return this.buildSnapshot(trip, day, events);
+  }
+
+  private buildSnapshot(trip: TripsEntity, day: string, events: PlanEventsEntity[]) {
     const input: CostInput = {
       trip: { country: trip.country, name: trip.name },
       day,

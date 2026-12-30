@@ -1,5 +1,7 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { DataSource, In, IsNull } from 'typeorm';
+import type { EntityManager } from 'typeorm';
+import { groupBy } from '../common/group-by.js';
 import { CategoriesEntity } from '../categories/entities/category.entity.js';
 import { ChecklistEntity } from '../checklists/entities/checklist.entity.js';
 import { ChecklistItemsEntity } from '../checklists/entities/checklist-item.entity.js';
@@ -95,12 +97,11 @@ export class TransferService {
         where: { checklistId: In(lists.map((l) => l.id)) },
         order: { position: 'ASC' },
       });
+      const grouped = groupBy(items, 'checklistId');
       const checklists = lists.map((list) => ({
         title: list.title,
         tripId: list.tripId && tripIds.has(list.tripId) ? list.tripId : null,
-        items: items
-          .filter((i) => i.checklistId === list.id)
-          .map(({ title, checked }) => ({ title, checked })),
+        items: (grouped.get(list.id) ?? []).map(({ title, checked }) => ({ title, checked })),
       }));
       return {
         data: {
@@ -119,106 +120,163 @@ export class TransferService {
 
   importData(ownerId: string, data: TransferDto) {
     return this.db.transaction(async (manager) => {
-      const existing = await manager.find(CategoriesEntity, {
-        where: [{ ownerId }, { ownerId: IsNull() }],
-      });
-      const categories = { places: new Map<string, string>(), expenses: new Map<string, string>() };
-      const seen = new Set<string>();
-      for (const row of data.categories) {
-        if (seen.has(row.id)) invalid();
-        seen.add(row.id);
-        let category = existing.find(
-          (c) => c.domain === row.domain && c.name.trim().toLowerCase() === row.name.toLowerCase(),
-        );
-        if (!category) {
-          category = await manager.save(
-            manager.create(CategoriesEntity, { ownerId, name: row.name, domain: row.domain }),
-          );
-          existing.push(category);
-        } else if (!category.isActive) {
-          if (!category.ownerId) invalid();
-          category.isActive = true;
-          await manager.save(category);
-        }
-        categories[row.domain].set(row.id, category.id);
-      }
-      const places = new Map<string, string>();
-      for (const { id, categoryId, ...row } of data.places) {
-        if (places.has(id) || (row.latitude === null) !== (row.longitude === null)) invalid();
-        const place = await manager.save(
-          manager.create(PlacesEntity, {
-            ...row,
-            ownerId,
-            categoryId: resolveId(categories.places, categoryId),
-          }),
-        );
-        places.set(id, place.id);
-      }
-      const trips = new Map<string, TripsEntity>();
-      for (const { id, ...row } of data.trips) {
-        if (trips.has(id) || row.endDate < row.startDate) invalid();
-        const trip = await manager.save(
-          manager.create(TripsEntity, { ...row, createdById: ownerId }),
-        );
-        await manager.insert(TripMembersEntity, {
-          tripId: trip.id,
-          userId: ownerId,
-          role: 'organizer',
-        });
-        trips.set(id, trip);
-      }
-      const events = new Map<string, PlanEventsEntity>();
-      for (const { id, tripId, placeId, ...row } of data.events) {
-        const trip = trips.get(tripId) ?? invalid();
-        if (events.has(id)) invalid();
-        validateEventRange(row, trip);
-        const event = await manager.save(
-          manager.create(PlanEventsEntity, {
-            ...row,
-            tripId: trip.id,
-            placeId: resolveId(places, placeId),
-          }),
-        );
-        events.set(id, event);
-      }
-      const billed = new Set<string>();
-      for (const { tripId, categoryId, sourceEventId, ...row } of data.expenses) {
-        const trip = trips.get(tripId) ?? invalid();
-        let source = null;
-        if (sourceEventId) {
-          source = events.get(sourceEventId) ?? invalid();
-          if (source.tripId !== trip.id || billed.has(source.id)) invalid();
-          billed.add(source.id);
-        }
-        await manager.insert(ExpensesEntity, {
-          ...row,
-          tripId: trip.id,
-          sourceEventId: source?.id ?? null,
-          categoryId: resolveId(categories.expenses, categoryId),
-        });
-      }
-      for (const { tripId, title, items } of data.checklists) {
-        const list = await manager.save(
-          manager.create(ChecklistEntity, {
-            ownerId,
-            title,
-            tripId: tripId ? (trips.get(tripId) ?? invalid()).id : null,
-          }),
-        );
-        if (items.length)
-          await manager.insert(
-            ChecklistItemsEntity,
-            items.map((item, position) => ({
-              title: item.title,
-              checked: item.checked,
-              position,
-              checklistId: list.id,
-            })),
-          );
-      }
+      const categories = await this.importCategories(manager, ownerId, data.categories);
+      const places = await this.importPlaces(manager, ownerId, data.places, categories.places);
+      const trips = await this.importTrips(manager, ownerId, data.trips);
+      const events = await this.importEvents(manager, data.events, trips, places);
+      await this.importExpenses(manager, data.expenses, trips, events, categories.expenses);
+      await this.importChecklists(manager, ownerId, data.checklists, trips);
       return {
         data: { trips: trips.size, places: places.size, checklists: data.checklists.length },
       };
     });
+  }
+
+  private async importCategories(
+    manager: EntityManager,
+    ownerId: string,
+    rows: TransferDto['categories'],
+  ) {
+    const existing = await manager.find(CategoriesEntity, {
+      where: [{ ownerId }, { ownerId: IsNull() }],
+    });
+    const byName = new Map<string, CategoriesEntity>();
+    for (const category of existing) {
+      const key = category.domain + ':' + category.name.trim().toLowerCase();
+      if (!byName.has(key)) byName.set(key, category);
+    }
+    const categories = { places: new Map<string, string>(), expenses: new Map<string, string>() };
+    const seen = new Set<string>();
+    for (const row of rows) {
+      if (seen.has(row.id)) invalid();
+      seen.add(row.id);
+      const key = row.domain + ':' + row.name.toLowerCase();
+      let category = byName.get(key);
+      if (!category) {
+        category = await manager.save(
+          manager.create(CategoriesEntity, { ownerId, name: row.name, domain: row.domain }),
+        );
+        byName.set(key, category);
+      } else if (!category.isActive) {
+        if (!category.ownerId) invalid();
+        category.isActive = true;
+        await manager.save(category);
+      }
+      categories[row.domain].set(row.id, category.id);
+    }
+    return categories;
+  }
+
+  private async importPlaces(
+    manager: EntityManager,
+    ownerId: string,
+    rows: TransferDto['places'],
+    categories: Map<string, string>,
+  ) {
+    const places = new Map<string, string>();
+    for (const { id, categoryId, ...row } of rows) {
+      if (places.has(id) || (row.latitude === null) !== (row.longitude === null)) invalid();
+      const place = await manager.save(
+        manager.create(PlacesEntity, {
+          ...row,
+          ownerId,
+          categoryId: resolveId(categories, categoryId),
+        }),
+      );
+      places.set(id, place.id);
+    }
+    return places;
+  }
+
+  private async importTrips(manager: EntityManager, ownerId: string, rows: TransferDto['trips']) {
+    const trips = new Map<string, TripsEntity>();
+    for (const { id, ...row } of rows) {
+      if (trips.has(id) || row.endDate < row.startDate) invalid();
+      const trip = await manager.save(
+        manager.create(TripsEntity, { ...row, createdById: ownerId }),
+      );
+      await manager.insert(TripMembersEntity, {
+        tripId: trip.id,
+        userId: ownerId,
+        role: 'organizer',
+      });
+      trips.set(id, trip);
+    }
+    return trips;
+  }
+
+  private async importEvents(
+    manager: EntityManager,
+    rows: TransferDto['events'],
+    trips: Map<string, TripsEntity>,
+    places: Map<string, string>,
+  ) {
+    const events = new Map<string, PlanEventsEntity>();
+    for (const { id, tripId, placeId, ...row } of rows) {
+      const trip = trips.get(tripId) ?? invalid();
+      if (events.has(id)) invalid();
+      validateEventRange(row, trip);
+      const event = await manager.save(
+        manager.create(PlanEventsEntity, {
+          ...row,
+          tripId: trip.id,
+          placeId: resolveId(places, placeId),
+        }),
+      );
+      events.set(id, event);
+    }
+    return events;
+  }
+
+  private async importExpenses(
+    manager: EntityManager,
+    rows: TransferDto['expenses'],
+    trips: Map<string, TripsEntity>,
+    events: Map<string, PlanEventsEntity>,
+    categories: Map<string, string>,
+  ) {
+    const billed = new Set<string>();
+    for (const { tripId, categoryId, sourceEventId, ...row } of rows) {
+      const trip = trips.get(tripId) ?? invalid();
+      let source = null;
+      if (sourceEventId) {
+        source = events.get(sourceEventId) ?? invalid();
+        if (source.tripId !== trip.id || billed.has(source.id)) invalid();
+        billed.add(source.id);
+      }
+      await manager.insert(ExpensesEntity, {
+        ...row,
+        tripId: trip.id,
+        sourceEventId: source?.id ?? null,
+        categoryId: resolveId(categories, categoryId),
+      });
+    }
+  }
+
+  private async importChecklists(
+    manager: EntityManager,
+    ownerId: string,
+    rows: TransferDto['checklists'],
+    trips: Map<string, TripsEntity>,
+  ) {
+    for (const { tripId, title, items } of rows) {
+      const list = await manager.save(
+        manager.create(ChecklistEntity, {
+          ownerId,
+          title,
+          tripId: tripId ? (trips.get(tripId) ?? invalid()).id : null,
+        }),
+      );
+      if (items.length)
+        await manager.insert(
+          ChecklistItemsEntity,
+          items.map((item, position) => ({
+            title: item.title,
+            checked: item.checked,
+            position,
+            checklistId: list.id,
+          })),
+        );
+    }
   }
 }

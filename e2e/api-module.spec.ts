@@ -6,16 +6,20 @@ test('registration uses CSRF and shows an API error without losing form values',
   let csrfRequested = false
   let receivedBody: unknown
   let receivedToken: string | undefined
-  await page.route('**/api/v1/auth/**', async (route) => {
+  await page.route('**/api/v1/{auth/**,users/me}', async (route) => {
     const request = route.request()
     const headers = {
-      'Access-Control-Allow-Origin': 'http://localhost:5173',
+      'Access-Control-Allow-Origin': request.headers().origin || new URL(request.url()).origin,
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Headers': 'Content-Type, X-CSRF-Token',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     }
     if (request.method() === 'OPTIONS') {
       await route.fulfill({ status: 204, headers })
+      return
+    }
+    if (request.url().endsWith('/users/me')) {
+      await route.fulfill({ status: 401, headers, json: { message: 'Требуется вход' } })
       return
     }
     if (request.url().endsWith('/csrf')) {

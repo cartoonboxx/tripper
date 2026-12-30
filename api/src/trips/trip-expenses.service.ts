@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { requireActiveCategory } from '../categories/category-access.js';
 import { ExpensesEntity } from './entities/expense.entity.js';
 import {
   CreateTripExpenseDto,
@@ -13,7 +14,6 @@ import {
   nextIdCursor,
   moneyCents,
   formatMoney,
-  expenseCategory,
   expenseData,
 } from './utils.js';
 
@@ -81,7 +81,7 @@ export class TripExpensesService {
   async create(userId: string, tripId: string, dto: CreateTripExpenseDto) {
     return this.dataSource.transaction(async (manager) => {
       await tripAccess(manager, userId, tripId, true);
-      if (dto.categoryId) await expenseCategory(manager, userId, dto.categoryId);
+      if (dto.categoryId) await requireActiveCategory(manager, userId, dto.categoryId, 'expenses');
       const expense = manager.create(ExpensesEntity, {
         tripId,
         title: dto.title,
@@ -103,7 +103,7 @@ export class TripExpensesService {
       if (!expense) throw new NotFoundException('Расход не найден');
       if (dto.categoryId !== undefined) {
         if (dto.categoryId && dto.categoryId !== expense.categoryId)
-          await expenseCategory(manager, userId, dto.categoryId);
+          await requireActiveCategory(manager, userId, dto.categoryId, 'expenses');
         expense.categoryId = dto.categoryId;
       }
       if (dto.title !== undefined) expense.title = dto.title;

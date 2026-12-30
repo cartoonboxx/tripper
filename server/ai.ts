@@ -60,12 +60,7 @@ recommendations: до 5 конкретных советов по времени,
 assumptions: до 5 допущений, в том числе что цены приблизительные и расчёт на одного человека; при переводе валют явно укажи примерный использованный курс.
 Не добавляй события в план и не выдумывай проверенные источники. Суммы и итог приложение сложит самостоятельно.`
 
-export async function analyzeWithCloudflare(
-  input: DayAnalysisInput,
-  config: AiConfig,
-  fetcher: typeof fetch = fetch,
-): Promise<DayAnalysis> {
-  if (!input.events.length) return emptyDayAnalysis()
+function cloudflareConfig(config: AiConfig) {
   const account = config.CLOUDFLARE_ACCOUNT_ID?.trim()
   const token = config.CLOUDFLARE_AI_API_TOKEN?.trim()
   if (!account || !token) {
@@ -81,28 +76,10 @@ export async function analyzeWithCloudflare(
   if (!/^@[a-z0-9_-]+\/[a-z0-9_./-]+$/i.test(model)) {
     throw new AnalysisError(503, 'Проверьте CLOUDFLARE_AI_MODEL в окружении сервера.')
   }
-  let response: Response
-  try {
-    response = await fetcher(
-      `https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: JSON.stringify(input) },
-          ],
-          response_format: { type: 'json_schema', json_schema: schema },
-          max_tokens: 6000,
-          temperature: 0.2,
-        }),
-        signal: AbortSignal.timeout(55_000),
-      },
-    )
-  } catch {
-    throw new AnalysisError(504, 'Cloudflare не ответил вовремя. Попробуйте ещё раз.')
-  }
+  return { account, token, model }
+}
+
+async function readAnalysis(response: Response, input: DayAnalysisInput): Promise<DayAnalysis> {
   if (response.status === 401 || response.status === 403) {
     throw new AnalysisError(
       503,
@@ -132,6 +109,38 @@ export async function analyzeWithCloudflare(
   }
 }
 
+export async function analyzeWithCloudflare(
+  input: DayAnalysisInput,
+  config: AiConfig,
+  fetcher: typeof fetch = fetch,
+): Promise<DayAnalysis> {
+  if (!input.events.length) return emptyDayAnalysis()
+  const { account, token, model } = cloudflareConfig(config)
+  let response: Response
+  try {
+    response = await fetcher(
+      `https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: JSON.stringify(input) },
+          ],
+          response_format: { type: 'json_schema', json_schema: schema },
+          max_tokens: 6000,
+          temperature: 0.2,
+        }),
+        signal: AbortSignal.timeout(55_000),
+      },
+    )
+  } catch {
+    throw new AnalysisError(504, 'Cloudflare не ответил вовремя. Попробуйте ещё раз.')
+  }
+  return readAnalysis(response, input)
+}
+
 function send(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -144,49 +153,62 @@ function send(res: ServerResponse, status: number, body: unknown) {
 const rateLimits = new Map<string, { count: number; reset: number }>()
 let activeRequests = 0
 
+function validateRequest(req: IncomingMessage, res: ServerResponse) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST')
+    throw new AnalysisError(405, 'Используйте POST для анализа дня.')
+  }
+  if (req.headers.origin && URL.parse(req.headers.origin)?.host !== req.headers.host) {
+    throw new AnalysisError(403, 'Запрос разрешён только с сайта приложения.')
+  }
+  if (req.headers['content-type']?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+    throw new AnalysisError(415, 'Ожидается JSON.')
+  }
+}
+
+function checkRateLimit(req: IncomingMessage) {
+  const now = Date.now()
+  for (const [key, limit] of rateLimits) if (limit.reset <= now) rateLimits.delete(key)
+  const ip = req.socket.remoteAddress || 'local'
+  const limit = rateLimits.get(ip) || { count: 0, reset: now + 60_000 }
+  if (limit.count >= 120 || activeRequests >= 4) {
+    throw new AnalysisError(429, 'Сервис занят. Подождите немного и повторите анализ.')
+  }
+  limit.count++
+  rateLimits.set(ip, limit)
+}
+
+async function readInput(req: IncomingMessage) {
+  const chunks: Buffer[] = []
+  let bytes = 0
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    bytes += Buffer.byteLength(chunk)
+    if (bytes > 64 * 1024) {
+      req.resume()
+      throw new AnalysisError(413, 'Слишком большой план дня. Сократите описания событий.')
+    }
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+  }
+  let input: unknown
+  try {
+    input = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    throw new AnalysisError(400, 'Некорректный JSON.')
+  }
+  if (!validAnalysisInput(input)) {
+    throw new AnalysisError(
+      400,
+      'Некорректные данные дня. Максимум — 40 событий, текст каждого поля — до 2000 символов.',
+    )
+  }
+  return input
+}
+
 export async function handleAnalysis(req: IncomingMessage, res: ServerResponse, config: AiConfig) {
   try {
-    if (req.method !== 'POST') {
-      res.setHeader('Allow', 'POST')
-      throw new AnalysisError(405, 'Используйте POST для анализа дня.')
-    }
-    if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) {
-      throw new AnalysisError(403, 'Запрос разрешён только с сайта приложения.')
-    }
-    if (!req.headers['content-type']?.startsWith('application/json')) {
-      throw new AnalysisError(415, 'Ожидается JSON.')
-    }
-    const now = Date.now()
-    for (const [key, limit] of rateLimits) if (limit.reset <= now) rateLimits.delete(key)
-    const ip = req.socket.remoteAddress || 'local'
-    const limit = rateLimits.get(ip) || { count: 0, reset: now + 60_000 }
-    if (limit.count >= 120 || activeRequests >= 4) {
-      throw new AnalysisError(429, 'Сервис занят. Подождите немного и повторите анализ.')
-    }
-    limit.count++
-    rateLimits.set(ip, limit)
-    const chunks: Buffer[] = []
-    let bytes = 0
-    for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-      bytes += Buffer.byteLength(chunk)
-      if (bytes > 64 * 1024) {
-        req.resume()
-        throw new AnalysisError(413, 'Слишком большой план дня. Сократите описания событий.')
-      }
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
-    }
-    let input: unknown
-    try {
-      input = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-    } catch {
-      throw new AnalysisError(400, 'Некорректный JSON.')
-    }
-    if (!validAnalysisInput(input)) {
-      throw new AnalysisError(
-        400,
-        'Некорректные данные дня. Максимум — 40 событий, текст каждого поля — до 2000 символов.',
-      )
-    }
+    validateRequest(req, res)
+    checkRateLimit(req)
+    const input = await readInput(req)
     if (activeRequests >= 4) throw new AnalysisError(429, 'Сервис занят. Повторите анализ позже.')
     activeRequests++
     try {

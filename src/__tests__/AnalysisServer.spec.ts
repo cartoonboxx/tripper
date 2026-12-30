@@ -100,6 +100,13 @@ describe('analysis HTTP endpoint', () => {
     try {
       expect((await fetch(url)).status).toBe(405)
       expect((await post(JSON.stringify(input), 'https://other.example')).status).toBe(403)
+      expect((await post(JSON.stringify(input), 'null')).status).toBe(403)
+      const wrongType = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/jsonp' },
+        body: JSON.stringify(input),
+      })
+      expect(wrongType.status).toBe(415)
       expect((await post('bad json')).status).toBe(400)
       expect((await post(JSON.stringify({ ...input, date: 'bad' }))).status).toBe(400)
       expect((await post('x'.repeat(70_000))).status).toBe(413)

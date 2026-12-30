@@ -1,11 +1,6 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { And, DataSource, In, IsNull, MoreThan, Not, QueryFailedError } from 'typeorm';
-import { isUUID } from 'class-validator';
+import { filteredCursor, encodeCursor } from '../common/cursor.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { GetCategoriesQueryDto } from './dto/get-categories-query.dto.js';
 import { UsersEntity } from '../users/entities/users.entity.js';
@@ -65,24 +60,8 @@ export class CategoriesService {
   }
 
   async findAll(userId: string, query: GetCategoriesQueryDto) {
-    let cursor: string | undefined;
-    if (query.cursor !== undefined) {
-      try {
-        if (!/^[A-Za-z0-9_-]+$/.test(query.cursor)) throw new Error();
-        const parsed: unknown = JSON.parse(Buffer.from(query.cursor, 'base64url').toString('utf8'));
-        if (!parsed || typeof parsed !== 'object') throw new Error();
-        const value = parsed as Record<string, unknown>;
-        if (
-          typeof value.id !== 'string' ||
-          !isUUID(value.id) ||
-          value.domain !== (query.domain ?? null)
-        )
-          throw new Error();
-        cursor = value.id;
-      } catch {
-        throw new UnprocessableEntityException('Некорректный курсор');
-      }
-    }
+    const filter = { domain: query.domain ?? null };
+    const cursor = filteredCursor(query.cursor, filter);
     if (!query.cursor) await this.ensureDefaultCategories();
 
     const user = await this.dataSource.getRepository(UsersEntity).findOneOrFail({
@@ -115,12 +94,7 @@ export class CategoriesService {
         isActive: category.isActive && !hidden.includes(category.id),
       })),
       meta: {
-        nextCursor:
-          rows.length > limit
-            ? Buffer.from(
-                JSON.stringify({ id: page[page.length - 1].id, domain: query.domain ?? null }),
-              ).toString('base64url')
-            : null,
+        nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1].id, filter) : null,
       },
     };
   }

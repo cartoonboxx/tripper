@@ -691,6 +691,23 @@ describe.skipIf(process.env.TRIP_DATABASE_TESTS !== 'true')(
       });
     });
 
+    it('saves estimates from multiple days in schedule order', async () => {
+      await costEvent('Tomorrow', '2027-01-02');
+      await costEvent('Today');
+      for (const date of ['2027-01-01', '2027-01-02']) {
+        await http().post(`/trips/${trip.id}/days/${date}/cost-estimate`).set(auth()).expect(200);
+      }
+      const result = await http()
+        .post(`/trips/${trip.id}/expenses/from-analysis`)
+        .set(auth())
+        .expect(200);
+      expect(result.body.meta).toEqual({ created: 2, skipped: 0 });
+      expect(result.body.data.map((row: { title: string }) => row.title)).toEqual([
+        'Today',
+        'Tomorrow',
+      ]);
+    });
+
     it('rejects missing, stale and incomplete analyses without importing a partial trip', async () => {
       await costEvent('First day');
       const second = await costEvent('Second day', '2027-01-02');

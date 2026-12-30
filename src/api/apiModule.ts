@@ -36,6 +36,55 @@ function serverError(status: number, body: unknown): ApiError {
   )
 }
 
+function requestBody(body: unknown, headers: Headers): BodyInit | undefined {
+  if (
+    body === undefined ||
+    body instanceof FormData ||
+    body instanceof Blob ||
+    body instanceof URLSearchParams ||
+    typeof body === 'string'
+  )
+    return body
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  return JSON.stringify(body)
+}
+
+async function readResponse(
+  response: Response,
+  verb: string,
+  type: ApiRequestOptions['responseType'],
+): Promise<unknown> {
+  if (response.status === 204 || response.status === 205 || verb === 'HEAD') return
+  if (response.ok && type === 'blob') return response.blob()
+  const text = await response.text()
+  if (response.ok && type === 'text') return text
+  if (!text) return
+  try {
+    return JSON.parse(text)
+  } catch {
+    // HTML from a proxy must not be shown as an error message in the UI.
+    if (response.ok)
+      throw new ApiError('Сервер вернул некорректный JSON.', response.status, 'INVALID_RESPONSE')
+  }
+}
+
+function requestError(error: unknown, signal: AbortSignal): ApiError {
+  if (error instanceof ApiError) return error
+  if (
+    signal.aborted ||
+    (error instanceof DOMException && ['AbortError', 'TimeoutError'].includes(error.name))
+  ) {
+    const timedOut =
+      record(signal.reason).name === 'TimeoutError' || record(error).name === 'TimeoutError'
+    return new ApiError(
+      timedOut ? 'Сервер не ответил вовремя.' : 'Запрос отменён.',
+      0,
+      timedOut ? 'TIMEOUT' : 'ABORTED',
+    )
+  }
+  return new ApiError('Не удалось связаться с сервером. Проверьте соединение.', 0, 'NETWORK_ERROR')
+}
+
 function waitFor<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
     const abort = () => reject(signal.reason)
@@ -122,14 +171,7 @@ export function createApiModule(config: ApiClientOptions = {}) {
       const needsCsrf = !['GET', 'HEAD', 'OPTIONS'].includes(verb) && options.csrf !== false
       const headers = new Headers(options.headers)
       if (!headers.has('Accept')) headers.set('Accept', 'application/json')
-      const rawBody =
-        body instanceof FormData ||
-        body instanceof Blob ||
-        body instanceof URLSearchParams ||
-        typeof body === 'string'
-      if (body !== undefined && !rawBody && !headers.has('Content-Type'))
-        headers.set('Content-Type', 'application/json')
-      const payload = body === undefined ? undefined : rawBody ? body : JSON.stringify(body)
+      const payload = requestBody(body, headers)
       for (let attempt = 0; attempt < 2; attempt++) {
         if (needsCsrf) headers.set('X-CSRF-Token', await waitFor(getCsrf(), signal))
         signal.throwIfAborted()
@@ -141,27 +183,7 @@ export function createApiModule(config: ApiClientOptions = {}) {
           signal,
           cache: 'no-store',
         })
-        let data: unknown
-        if (response.status !== 204 && response.status !== 205 && verb !== 'HEAD') {
-          if (response.ok && options.responseType === 'blob') data = await response.blob()
-          else {
-            const text = await response.text()
-            if (response.ok && options.responseType === 'text') data = text
-            else if (text) {
-              try {
-                data = JSON.parse(text)
-              } catch {
-                if (response.ok)
-                  throw new ApiError(
-                    'Сервер вернул некорректный JSON.',
-                    response.status,
-                    'INVALID_RESPONSE',
-                  )
-                // HTML from a proxy must not be shown as an error message in the UI.
-              }
-            }
-          }
-        }
+        const data = await readResponse(response, verb, options.responseType)
         if (!response.ok) {
           const error = serverError(response.status, data)
           // Retry only an explicit guard rejection; other writes are never retried.
@@ -187,26 +209,7 @@ export function createApiModule(config: ApiClientOptions = {}) {
       }
       throw new ApiError('Не удалось обновить CSRF-токен.', 403, 'CSRF_ERROR')
     } catch (error) {
-      let apiError: ApiError
-      if (error instanceof ApiError) apiError = error
-      else if (
-        signal.aborted ||
-        (error instanceof DOMException && ['AbortError', 'TimeoutError'].includes(error.name))
-      ) {
-        const timedOut =
-          record(signal.reason).name === 'TimeoutError' || record(error).name === 'TimeoutError'
-        apiError = new ApiError(
-          timedOut ? 'Сервер не ответил вовремя.' : 'Запрос отменён.',
-          0,
-          timedOut ? 'TIMEOUT' : 'ABORTED',
-        )
-      } else {
-        apiError = new ApiError(
-          'Не удалось связаться с сервером. Проверьте соединение.',
-          0,
-          'NETWORK_ERROR',
-        )
-      }
+      const apiError = requestError(error, signal)
       if (options.notify !== false && apiError.code !== 'ABORTED') config.onError?.(apiError)
       throw apiError
     }

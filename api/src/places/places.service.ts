@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { CategoriesEntity } from '../categories/entities/category.entity.js';
+import { requireActiveCategory } from '../categories/category-access.js';
 import { PlacesEntity } from './entities/place.entity.js';
 import { CreatePlaceDto } from './dto/create-place.dto.js';
 import { UpdatePlaceDto } from './dto/update-place.dto.js';
@@ -54,15 +54,7 @@ export class PlacesService {
 
   async createPlace(userId: string, dto: CreatePlaceDto) {
     return this.dataSource.transaction(async (manager) => {
-      const category = await manager.findOne(CategoriesEntity, {
-        where: { id: dto.categoryId, domain: 'places', isActive: true },
-        lock: { mode: 'pessimistic_read' },
-      });
-
-      if (!category || (category.ownerId !== null && category.ownerId !== userId)) {
-        throw new NotFoundException('Категория не найдена');
-      }
-
+      await requireActiveCategory(manager, userId, dto.categoryId, 'places');
       const placeRepo = manager.getRepository(PlacesEntity);
       const newPlace = placeRepo.create({
         ownerId: userId,
@@ -101,13 +93,7 @@ export class PlacesService {
       if (!place) throw new NotFoundException('Место не найдено');
 
       if (dto.categoryId !== undefined && dto.categoryId !== place.categoryId) {
-        const category = await manager.findOne(CategoriesEntity, {
-          where: { id: dto.categoryId, domain: 'places', isActive: true },
-          lock: { mode: 'pessimistic_read' },
-        });
-        if (!category || (category.ownerId !== null && category.ownerId !== userId)) {
-          throw new NotFoundException('Категория не найдена');
-        }
+        await requireActiveCategory(manager, userId, dto.categoryId, 'places');
         place.categoryId = dto.categoryId;
       }
 
