@@ -13,11 +13,7 @@ export function groupByRegion(places: Place[], areas: Map<string, PlaceArea>) {
     const area = areas.get(pointKey(place))
     let region = area?.region || area?.country || 'Без региона'
     if (area?.region && area.country && area.country !== 'Россия') region += ', ' + area.country
-    let city = area?.city || (area?.region ? 'За городом' : '')
-    if (area?.region === 'Санкт-Петербург' || city === 'Санкт-Петербург') {
-      region = 'Ленинградская область'
-      if (!area?.city) city = 'Санкт-Петербург'
-    }
+    const city = area?.city || (area?.region ? 'За городом' : '')
     const cities = regions.get(region) ?? new Map<string, Place[]>()
     const items = cities.get(city) ?? []
     items.push(place)
