@@ -30,22 +30,18 @@
         label="Категория места"
         :options="categoryFilters" />
     </div>
-    <div
-      v-if="!tripId && availablePlaces.length"
-      :class="style.grouping">
-      <Tab
-        variant="line"
-        :active="!byRegion"
-        @click="byRegion = false">
-        По посещению
-      </Tab>
-      <Tab
-        variant="line"
-        :active="byRegion"
-        @click="byRegion = true">
-        По регионам
-      </Tab>
-    </div>
+    <nav
+      v-if="region"
+      :class="style.path">
+      <AppLink :to="{ query: {} }">Все регионы</AppLink>
+      <PhCaretRight :size="14" />
+      <template v-if="city">
+        <AppLink :to="{ query: { region } }">{{ region }}</AppLink>
+        <PhCaretRight :size="14" />
+        <span>{{ city }}</span>
+      </template>
+      <span v-else>{{ region }}</span>
+    </nav>
     <p
       v-if="loadingAreas"
       :class="sharedStyle.subtle">
@@ -62,62 +58,59 @@
         Повторить
       </Button>
     </p>
-    <template v-if="places.length">
-      <AccordionComponent
-        v-for="group in placeGroups"
-        :key="group.label"
-        :title="group.label"
-        default-open
-        :class="style.group">
-        <component
-          v-for="section in group.sections"
-          :key="section.title"
-          :is="section.title ? 'AccordionComponent' : 'div'"
-          v-bind="section.title ? { title: section.title, defaultOpen: true } : {}"
-          :class="section.title && style.city">
-          <div :class="sharedStyle.tripGrid">
-            <Card
-              v-for="place in section.places"
-              :key="place.id"
-              interactive>
-              <button
-                @click="detail = place"
-                :class="style.placeImage">
-                <img
-                  v-if="place.image"
-                  :src="place.image"
-                  :alt="place.name" />
-                <span :class="style.bookmarkMark"><PhBookmarkSimple :size="17" /></span>
-              </button>
-              <div :class="style.placeCardBody">
-                <button
-                  @click="detail = place"
-                  :class="style.placeTitle">
-                  {{ place.name }}
-                </button>
-                <p>
-                  {{ place.category }}
-                  <Badge v-if="visitedPlaceIds.has(place.id)">Посещено</Badge>
-                </p>
-                <div :class="style.placeAddress">
-                  <PhMapPin :size="16" />
-                  {{ place.address || 'Адрес не указан' }}
-                </div>
-              </div>
-            </Card>
+    <div
+      v-if="!loadingAreas && folders.length"
+      :class="style.folders">
+      <AppLink
+        v-for="folder in folders"
+        :key="folder.name"
+        :to="{ query: folder.query }"
+        :class="style.folder">
+        <PhFolderSimple
+          :size="34"
+          weight="duotone" />
+        <span>{{ folder.name }}</span>
+        <PhCaretRight :size="16" />
+      </AppLink>
+    </div>
+    <div
+      v-if="!loadingAreas && visiblePlaces.length"
+      :class="sharedStyle.tripGrid">
+      <Card
+        v-for="place in visiblePlaces"
+        :key="place.id"
+        interactive>
+        <button
+          @click="detail = place"
+          :class="style.placeImage">
+          <img
+            v-if="place.image"
+            :src="place.image"
+            :alt="place.name" />
+          <span :class="style.bookmarkMark"><PhBookmarkSimple :size="17" /></span>
+        </button>
+        <div :class="style.placeCardBody">
+          <button
+            @click="detail = place"
+            :class="style.placeTitle">
+            {{ place.name }}
+          </button>
+          <p>
+            {{ place.category }}
+            <Badge v-if="visitedPlaceIds.has(place.id)">Посещено</Badge>
+          </p>
+          <div :class="style.placeAddress">
+            <PhMapPin :size="16" />
+            {{ place.address || 'Адрес не указан' }}
           </div>
-        </component>
-      </AccordionComponent>
-    </template>
+        </div>
+      </Card>
+    </div>
     <EmptyState
-      v-else
+      v-if="!loadingAreas && !folders.length && !visiblePlaces.length"
       :icon="PhBookmarkSimple"
-      :title="hasFilters ? 'Места не найдены' : 'Сохраним что-нибудь интересное?'"
-      :description="
-        hasFilters
-          ? 'Измените фильтры или поисковый запрос.'
-          : 'Любимые кафе, необычные музеи и красивые виды — всё будет здесь.'
-      ">
+      :title="hasFilters || region ? 'Места не найдены' : 'Сохраним что-нибудь интересное?'"
+      :description="hasFilters ? 'Измените фильтры или поисковый запрос.' : emptyDescription">
       <Button
         v-if="hasFilters"
         variant="secondary"
@@ -280,10 +273,16 @@
 </template>
 <script lang="ts">
 import { defineAsyncComponent, defineComponent, markRaw } from 'vue'
-import { PhBookmarkSimple, PhMagnifyingGlass, PhMapPin, PhPlus } from '@phosphor-icons/vue'
-import AccordionComponent from '@/components/AccordionComponent/AccordionComponent.vue'
+import {
+  PhCaretRight,
+  PhFolderSimple,
+  PhBookmarkSimple,
+  PhMagnifyingGlass,
+  PhMapPin,
+  PhPlus,
+} from '@phosphor-icons/vue'
 import SectionHeader from '@/components/SectionHeader/SectionHeader.vue'
-import { Tab, Button, Card, Badge, Modal, Input, Select, EmptyState, Drawer } from '@/components/ui'
+import { Button, Card, Badge, Modal, Input, Select, EmptyState, Drawer } from '@/components/ui'
 import PhotoUpload from '@/components/PhotoUpload/PhotoUpload.vue'
 import { lookupAreas, geocodingErrorMessage, type PlaceArea } from './PlaceMapPicker/geocoding'
 import { groupByRegion, pointKey } from './placeRegions'
@@ -298,8 +297,8 @@ export default defineComponent({
   name: 'PlacesPage',
   components: {
     PlaceMapPicker: defineAsyncComponent(() => import('./PlaceMapPicker/PlaceMapPicker.vue')),
-    Tab,
-    AccordionComponent,
+    PhCaretRight,
+    PhFolderSimple,
     SectionHeader,
     PhotoUpload,
     PhBookmarkSimple,
@@ -327,7 +326,6 @@ export default defineComponent({
       deleteError: '',
       search: '',
       selectedCategory: '',
-      byRegion: false,
       areas: new Map<string, PlaceArea>(),
       areaRequest: undefined as AbortController | undefined,
       loadingAreas: false,
@@ -381,47 +379,61 @@ export default defineComponent({
     },
     regionPoints() {
       const points = new Map<string, PlaceCoordinates>()
-      if (!this.byRegion || this.tripId) return points
+      if (this.tripId) return points
       for (const place of this.availablePlaces) {
         const key = pointKey(place)
         if (key && place.coordinates) points.set(key, place.coordinates)
       }
       return points
     },
-    placeGroups() {
-      if (this.tripId)
-        return [{ label: 'Места поездки', sections: [{ title: '', places: this.places }] }]
-      if (this.byRegion) {
-        if (this.loadingAreas) return []
-        return groupByRegion(this.places, this.areas)
-      }
-      const unvisited: Place[] = []
-      const visited: Place[] = []
-      for (const place of this.places) {
-        if (this.visitedPlaceIds.has(place.id)) visited.push(place)
-        else unvisited.push(place)
-      }
-      return [
-        { label: 'Непосещённые', places: unvisited },
-        { label: 'Посещённые', places: visited },
-      ]
-        .filter((group) => group.places.length)
-        .map((group) => ({
-          label: group.label,
-          sections: [{ title: '', places: group.places }],
+    region() {
+      return String(this.route.query?.region || '')
+    },
+    city() {
+      if (!this.region) return ''
+      return String(this.route.query?.city || '')
+    },
+    emptyDescription() {
+      if (this.region) return 'Вернитесь в список регионов или добавьте новое место.'
+      return 'Любимые кафе, необычные музеи и красивые виды — всё будет здесь.'
+    },
+    regions() {
+      return groupByRegion(this.places, this.areas)
+    },
+    currentRegion() {
+      return this.regions.find((group) => group.label === this.region)
+    },
+    folders() {
+      if (this.tripId || this.city || this.areaError) return []
+      if (!this.region)
+        return this.regions.map(({ label }) => ({ name: label, query: { region: label } }))
+      const cities = this.currentRegion?.sections || []
+      return cities
+        .filter((section) => section.title)
+        .map(({ title }) => ({
+          name: title,
+          query: { region: this.region, city: title },
         }))
+    },
+    visiblePlaces(): Place[] {
+      if (this.tripId || this.areaError) return this.places
+      return (
+        this.currentRegion?.sections.find((section) => section.title === this.city)?.places || []
+      )
     },
     places() {
       const search = this.search.trim().toLocaleLowerCase('ru')
-      return this.availablePlaces.filter(
-        (place) =>
-          (!this.selectedCategory || place.category === this.selectedCategory) &&
-          place.name.toLocaleLowerCase('ru').includes(search),
-      )
+      return this.availablePlaces
+        .filter(
+          (place) =>
+            (!this.selectedCategory || place.category === this.selectedCategory) &&
+            place.name.toLocaleLowerCase('ru').includes(search),
+        )
+        .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
     },
   },
   watch: {
-    regionPoints: 'loadAreas',
+    regionPoints: { immediate: true, handler: 'loadAreas' },
   },
   beforeUnmount() {
     this.areaRequest?.abort()

@@ -8,6 +8,9 @@ test('edits saved places, preserves rejected forms and deletes through API', asy
   await page.route('**/photos/place.jpg', (route) =>
     route.fulfill({ contentType: 'image/jpeg', body: photo }),
   )
+  await page.route('**/geocode/v6/batch?**', (route) =>
+    route.fulfill({ json: { batch: [{ features: [] }] } }),
+  )
   let reject = true
   let received: unknown
   let place: Record<string, unknown> | undefined = {
@@ -75,7 +78,7 @@ test('edits saved places, preserves rejected forms and deletes through API', asy
     return route.fulfill({ json: { data: data[path] ?? [], meta: { nextCursor: null } }, headers })
   })
   await page.goto('/dashboard/places')
-  await expect(page.getByText('Посещённые', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Без региона' }).click()
   await expect(page.getByText('Посещено', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Музей', exact: true }).click()
   await page.getByRole('button', { name: 'Редактировать', exact: true }).click()
@@ -112,6 +115,8 @@ test('edits saved places, preserves rejected forms and deletes through API', asy
   await page.getByRole('button', { name: 'Удалить место', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Удалить', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Новый музей', exact: true })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Все регионы' }).click()
+  await expect(page).toHaveURL('/dashboard/places')
   await page.reload()
   await expect(page.getByText('Сохраним что-нибудь интересное?', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Добавить место', exact: true }).first().click()
@@ -134,5 +139,6 @@ test('edits saved places, preserves rejected forms and deletes through API', asy
   await page.getByRole('dialog').getByRole('button', { name: 'Сохранить', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
+  await page.getByRole('link', { name: 'Без региона' }).click()
   await expect(page.getByRole('button', { name: 'Парк', exact: true })).toBeVisible()
 })
