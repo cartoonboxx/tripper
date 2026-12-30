@@ -97,36 +97,75 @@
 
 .folders {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+  gap: var(--space-6) var(--space-3);
   margin-bottom: var(--space-4);
+
+  @media (max-width: 600px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-2);
+  }
 }
 
 .folder {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--surface);
-  color: var(--primary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-4);
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-1);
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   text-decoration: none;
-  transition: border-color var(--motion-press-out);
+  border-radius: var(--radius-3);
 
-  span {
-    flex: 1;
-    color: var(--text);
-    font-weight: 600;
-    overflow-wrap: anywhere;
+  @media (max-width: 600px) {
+    font-size: var(--text-sm);
+    gap: var(--space-3);
   }
 
-  svg:last-child {
-    color: var(--muted);
+  @media (prefers-reduced-motion: no-preference) {
+    &:hover .folderIcon,
+    &:focus-visible .folderIcon {
+      transform: translateY(-3px);
+    }
+
+    &:active .folderIcon {
+      transform: scale(0.96);
+    }
   }
-  &:hover,
-  &:focus-visible {
-    border-color: var(--focus);
+}
+
+.folderIcon {
+  position: relative;
+  width: min(76%, 118px);
+  aspect-ratio: 90 / 71;
+  filter: drop-shadow(0 2px 2px rgb(22 66 35 / 18%));
+  transition: transform var(--motion-press-out) var(--ease-soft);
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &::before {
+    background: linear-gradient(#85d980, #4aaf50 12%, #398942 30%);
+    mask: url('/folder.svg') center / 101% auto no-repeat;
+  }
+
+  &::after {
+    top: 19%;
+    border-radius: var(--radius-2);
+    background: linear-gradient(#87da81, #68ca65 26%, #59b55a);
+    box-shadow:
+      0 -7px 0 -2px white,
+      inset 0 1px 1px rgb(255 255 255 / 55%),
+      inset 0 -1px 1px rgb(25 91 37 / 22%);
   }
 }
 

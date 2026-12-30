@@ -66,11 +66,8 @@
         :key="folder.name"
         :to="{ query: folder.query }"
         :class="style.folder">
-        <PhFolderSimple
-          :size="34"
-          weight="duotone" />
+        <span :class="style.folderIcon"></span>
         <span>{{ folder.name }}</span>
-        <PhCaretRight :size="16" />
       </AppLink>
     </div>
     <div
@@ -275,7 +272,6 @@
 import { defineAsyncComponent, defineComponent, markRaw } from 'vue'
 import {
   PhCaretRight,
-  PhFolderSimple,
   PhBookmarkSimple,
   PhMagnifyingGlass,
   PhMapPin,
@@ -298,7 +294,6 @@ export default defineComponent({
   components: {
     PlaceMapPicker: defineAsyncComponent(() => import('./PlaceMapPicker/PlaceMapPicker.vue')),
     PhCaretRight,
-    PhFolderSimple,
     SectionHeader,
     PhotoUpload,
     PhBookmarkSimple,
