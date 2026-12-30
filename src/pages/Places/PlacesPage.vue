@@ -66,8 +66,20 @@
         :key="folder.name"
         :to="{ query: folder.query }"
         :class="style.folder">
-        <span :class="style.folderIcon"></span>
-        <span>{{ folder.name }}</span>
+        <span :class="style.folderText">
+          <span>{{ folder.name }}</span>
+          <span
+            v-if="folder.preview"
+            :class="style.preview">
+            {{ folder.preview }}
+          </span>
+        </span>
+        <img
+          v-if="folder.image"
+          :src="folder.image"
+          alt=""
+          loading="lazy" />
+        <PhCaretRight :size="16" />
       </AppLink>
     </div>
     <div
@@ -400,13 +412,31 @@ export default defineComponent({
     },
     folders() {
       if (this.tripId || this.city || this.areaError) return []
-      if (!this.region)
-        return this.regions.map(({ label }) => ({ name: label, query: { region: label } }))
+      if (!this.region) {
+        return this.regions.map(({ label, sections }) => {
+          const places = sections.flatMap((section) => section.places)
+          const cities = sections
+            .map((section) => section.title)
+            .filter((title) => title && title !== label)
+          const names = cities.length ? cities : places.map((place) => place.name)
+          return {
+            name: label,
+            preview: names.slice(0, 3).join(' · '),
+            image: places.find((place) => place.image)?.image,
+            query: { region: label },
+          }
+        })
+      }
       const cities = this.currentRegion?.sections || []
       return cities
         .filter((section) => section.title)
-        .map(({ title }) => ({
+        .map(({ title, places }) => ({
           name: title,
+          preview: places
+            .slice(0, 3)
+            .map((place) => place.name)
+            .join(' · '),
+          image: places.find((place) => place.image)?.image,
           query: { region: this.region, city: title },
         }))
     },
